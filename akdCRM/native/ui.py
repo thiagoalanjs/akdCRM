@@ -7,6 +7,7 @@ import os
 import time
 from datetime import datetime, timezone
 
+os.environ.setdefault("GTK_THEME", "Adwaita")
 import gi
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk, Gdk, GLib
@@ -17,7 +18,7 @@ STAGES = ("Lead", "Qualified", "Proposal", "Won", "Lost")
 CSS = b"""
 window {background: #eef2f7; color: #172840;}
 headerbar {background: #142b48; color: white; border: 0; box-shadow: none;}
-headerbar label {color:white;} headerbar button {background:#214365; color:white;}
+headerbar label, headerbar .title, headerbar .subtitle {color: #ffffff;} headerbar button {background:#214365; color:white;}
 .card {background: #ffffff; border-radius: 12px; border: 1px solid #dae3ed; padding: 16px;}
 .metric {font-size: 27px; font-weight: bold; color:#17375a;}
 .muted {color:#5a6e83; font-size:12px;}
@@ -25,11 +26,24 @@ headerbar label {color:white;} headerbar button {background:#214365; color:white
 button {border-radius:7px; padding:8px; background:#e8eef7; color:#16314c; border:1px solid #d9e2ec;}
 button.primary {background:#176c8a; color:white; font-weight:bold;}
 entry {background:white; color:#192b41; border-radius:6px; border:1px solid #bacddd;}
+notebook, notebook > stack {background:#f5f8fc; color:#172840;}
 notebook header {background:#e4edf5;} notebook tab label {color:#23435f;}
+notebook tab:checked {background:#fff; color:#17375a;}
 treeview.view {background:white; color:#172840;}
 treeview.view:selected {background:#277b9b;color:white;}
 dialog {background:#f3f6fa;} dialog label {color:#16314c;}
 combobox button {background:#fff; color:#123350;}
+menu, menu menuitem, .menu {background:#ffffff; color:#16314c;}
+menu menuitem label, .menu menuitem label {color:#16314c;}
+menu menuitem:hover, menu menuitem:selected, .menu menuitem:hover {background:#195876;color:#ffffff;}
+menu menuitem:hover label, menu menuitem:selected label, .menu menuitem:hover label {color:#ffffff;}
+dialog headerbar label, dialog headerbar .title, dialog headerbar .subtitle {color:#ffffff;}
+messagedialog, messagedialog label {background:#f3f6fa;color:#16314c;}
+button:disabled {background:#e1e7ee;color:#65788b;}
+.feedback {padding:10px; background:#e3eef7; color:#17375a; border-radius:7px;}
+.feedback.success {background:#e1f5e9;color:#165a36;}
+.feedback.error {background:#fce6e6;color:#982f2f;}
+
 """
 
 def run_worker(*args):
@@ -39,10 +53,14 @@ def run_worker(*args):
         raise RuntimeError(result.stdout.strip() or result.stderr.strip() or "Worker failed")
     return result.stdout.strip()
 
+def pipeline_actions(stage):
+    # Presentation state only; the worker validates every transition.
+    return (0 <= stage <= 2, STAGES[stage + 1] if 0 <= stage <= 2 else None)
+
 def show_money(cents):
     # Display only; weighted forecast and all accounting are computed by akdLang.
     value = int(cents)
-    return "R$ {:,}.{:02d}".format(value // 100, value % 100)
+    return "R$ " + format(value // 100, ",").replace(",", ".") + ",{:02d}".format(value % 100)
 
 def rows(text):
     return [x.split("\t") for x in text.splitlines() if x]
@@ -69,7 +87,8 @@ class CRM(Gtk.Window):
         self.connect("destroy", self.close)
         self.header = Gtk.HeaderBar(title="akdCRM", subtitle="Commercial relationship laboratory • akdLang beta")
         self.header.set_show_close_button(True)
-        self.header.pack_end(button("Refresh", lambda *_: self.refresh()))
+        self.refresh_button=button("Refresh", lambda *_: self.refresh())
+        self.header.pack_end(self.refresh_button)
         self.set_titlebar(self.header)
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=15)
         outer.set_border_width(22); self.add(outer)
@@ -84,8 +103,17 @@ class CRM(Gtk.Window):
             v=label("—","metric"); self.metrics.append(v)
             card.pack_start(v,False,False,0);cards.pack_start(card,True,True,0)
         outer.pack_start(cards,False,False,0)
+        self.feedback=label("Ready. Select a record before using its actions.", "feedback")
+        self.feedback.set_line_wrap(True)
+        outer.pack_start(self.feedback,False,False,0)
         self.tabs=Gtk.Notebook();outer.pack_start(self.tabs,True,True,0)
         self.tables={}
+        self.action_buttons={}
+        self.busy=False
+        self.customers=[]
+        self.deals={}
+        self.activity_states={}
+
         self.make_table("Customers", ["ID","Contact","Company","Email"],
                         [("New customer",self.new_customer),("Export CSV",self.export_customers)])
         self.make_table("Pipeline", ["ID","Customer","Opportunity","Value","Stage","Probability"],
@@ -98,8 +126,9 @@ class CRM(Gtk.Window):
                         [])
         self.status=label("Starting…","muted")
         outer.pack_start(self.status,False,False,0)
-        self.customers=[]
-        self.deals={}
+        self.tables["Pipeline"][1].get_selection().connect("changed",self.sync_actions)
+        self.tables["Activities"][1].get_selection().connect("changed",self.sync_actions)
+        self.sync_actions()
         self.refresh()
 
     def close(self,*_):
@@ -111,15 +140,21 @@ class CRM(Gtk.Window):
         panel.set_border_width(14)
         toolbar=Gtk.Box(spacing=8)
         for i,(text,cb) in enumerate(actions):
-            toolbar.pack_start(button(text,cb,i==0),False,False,0)
+            btn=button(text,cb,i==0)
+            self.action_buttons[text]=btn
+            toolbar.pack_start(btn,False,False,0)
         panel.pack_start(toolbar,False,False,0)
+        if title=="Pipeline":
+            self.pipeline_hint=label("Select an opportunity from the list below.","muted")
+            panel.pack_start(self.pipeline_hint,False,False,0)
         store=Gtk.ListStore(*([str]*len(headers)))
         search=Gtk.SearchEntry(); search.set_placeholder_text("Search this view")
         filtered=store.filter_new()
         filtered.set_visible_func(lambda m,it,d: not search.get_text() or search.get_text().casefold() in " ".join(str(m[it][j]) for j in range(len(headers))).casefold())
         search.connect("search-changed",lambda *_:filtered.refilter())
         panel.pack_start(search,False,False,0)
-        view=Gtk.TreeView(model=filtered)
+        sorted_model=Gtk.TreeModelSort(model=filtered)
+        view=Gtk.TreeView(model=sorted_model)
         for i,h in enumerate(headers):
             cell=Gtk.CellRendererText()
             c=Gtk.TreeViewColumn(h,cell,text=i);c.set_resizable(True);c.set_sort_column_id(i)
@@ -130,18 +165,56 @@ class CRM(Gtk.Window):
         self.tables[title]=(store,view)
         self.tabs.append_page(panel,Gtk.Label(label=title))
 
+    def show_feedback(self,message,kind="info"):
+        self.feedback.set_text(message)
+        ctx=self.feedback.get_style_context()
+        for klass in ("success","error"):
+            ctx.remove_class(klass)
+        if kind in ("success","error"):
+            ctx.add_class(kind)
+
+    def selected_id(self,section):
+        m,it=self.tables[section][1].get_selection().get_selected()
+        return m[it][0] if it is not None else None
+
+    def sync_actions(self,*_):
+        deal_id=self.selected_id("Pipeline")
+        stage=self.deals.get(deal_id,-1)
+        enabled,next_stage=pipeline_actions(stage)
+        advance=self.action_buttons["Advance stage"]
+        advance.set_label("Advance to "+next_stage if next_stage else "Advance stage")
+        advance.set_sensitive(enabled and not self.busy)
+        self.action_buttons["Mark lost"].set_sensitive(enabled and not self.busy)
+        explanation=("Select an open opportunity first." if deal_id is None else
+                     "Closed opportunities cannot be changed." if not enabled else
+                     "Advance the selected opportunity or close it as lost.")
+        self.pipeline_hint.set_text(explanation)
+        advance.set_tooltip_text(explanation)
+        self.action_buttons["Mark lost"].set_tooltip_text(explanation)
+        activity_id=self.selected_id("Activities")
+        self.action_buttons["Complete"].set_sensitive(
+            not self.busy and self.activity_states.get(activity_id)== "0")
+        for key in ("New customer","Export CSV","New opportunity","Schedule activity"):
+            self.action_buttons[key].set_sensitive(not self.busy)
+
+    def set_busy(self,value):
+        self.busy=value
+        self.sync_actions()
+        self.refresh_button.set_sensitive(not value)
+
     def selected(self,section):
         m,it=self.tables[section][1].get_selection().get_selected()
         if it is None:
-            self.status.set_text("Select a row first.");return None
+            self.show_feedback("Select a row first.","error");return None
         return m[it][0]
 
-    def refresh(self):
+    def refresh(self,notice=None):
+        self.set_busy(True)
         self.status.set_text("Refreshing…")
         def read():
             run_worker("init")
             return [run_worker(x) for x in ("dashboard","customers","deals","activities","audit","stage-metrics")]
-        self.async_do(read,self.update_views)
+        self.async_do(read,lambda output:self.update_views(output,notice),self.failed)
 
     def async_do(self,fn,done,on_error=None):
         fut=self.executor.submit(fn)
@@ -152,7 +225,7 @@ class CRM(Gtk.Window):
             GLib.idle_add(done,value)
         fut.add_done_callback(end)
 
-    def update_views(self,output):
+    def update_views(self,output,notice=None):
         dashboard,customers,deals,activities,audit,metrics=output
         for w,v in zip(self.metrics,dashboard.split("\t")):w.set_text(v)
         self.customers=rows(customers);self.deals={}
@@ -162,18 +235,46 @@ class CRM(Gtk.Window):
             self.deals[a[0]]=int(a[4])
             items.append(a[:3]+[show_money(a[3]),STAGES[int(a[4])],a[5]+"%"])
         self.fill("Pipeline",items)
-        self.fill("Activities",[a[:3]+[datetime.fromtimestamp(int(a[3])).strftime("%d %b %Y %H:%M"),"Done" if a[4]=="1" else "Open"] for a in rows(activities)])
+        activity_rows=rows(activities)
+        self.activity_states={a[0]:a[4] for a in activity_rows}
+        self.fill("Activities",[a[:3]+[datetime.fromtimestamp(int(a[3])).strftime("%d %b %Y %H:%M"),"Done" if a[4]=="1" else "Open"] for a in activity_rows])
         self.fill("Stage analysis",[[STAGES[int(a[0])],a[1],a[2]] for a in rows(metrics)])
         self.fill("Audit",[a[:4]+[datetime.fromtimestamp(int(a[4]),timezone.utc).isoformat(),a[5]] for a in rows(audit)])
         self.status.set_text("Updated from the local SQLite database. All business rules: akdLang.")
+        self.set_busy(False)
+        if notice:self.show_feedback(notice,"success")
 
     def fill(self,title,items):
-        s=self.tables[title][0];s.clear()
+        s,view=self.tables[title]
+        selected=self.selected_id(title)
+        s.clear()
         for a in items:s.append(a)
+        if selected is not None:
+            model=view.get_model()
+            for row in model:
+                if row[0]==selected:
+                    view.get_selection().select_path(row.path)
+                    break
+
+    def failed(self,error):
+        self.set_busy(False)
+        self.status.set_text("Operation rejected.")
+        self.show_feedback(str(error),"error")
 
     def submit(self,*args):
+        if self.busy:return
+        self.set_busy(True)
+        self.show_feedback("Processing…")
         self.status.set_text("Processing…")
-        self.async_do(lambda:run_worker(*args),lambda result:(self.status.set_text(result),self.refresh(),False)[-1])
+        self.async_do(lambda:run_worker(*args),lambda result:self.refresh(result),self.failed)
+
+    def confirm(self,title,message):
+        d=Gtk.MessageDialog(transient_for=self,modal=True,message_type=Gtk.MessageType.QUESTION,
+                            buttons=Gtk.ButtonsType.OK_CANCEL,text=title)
+        d.format_secondary_text(message)
+        result=d.run()
+        d.destroy()
+        return result==Gtk.ResponseType.OK
 
     def dialog(self,title,fields,lookup=False):
         d=Gtk.Dialog(title=title,transient_for=self,modal=True)
@@ -231,11 +332,19 @@ class CRM(Gtk.Window):
 
     def advance(self,*_):
         v=self.selected("Pipeline")
-        if v:self.submit("move",v,self.deals[v]+1)
+        if not v:return
+        stage=self.deals.get(v,-1)
+        enabled,target=pipeline_actions(stage)
+        if not enabled:self.show_feedback("This opportunity is already closed.","error");return
+        if stage==2 and not self.confirm("Close as won?", "This moves the opportunity to Won and closes it."):return
+        self.submit("move",v,stage+1)
 
     def lose(self,*_):
         v=self.selected("Pipeline")
-        if v:self.submit("move",v,4)
+        if not v:return
+        if not pipeline_actions(self.deals.get(v,-1))[0]:self.show_feedback("This opportunity is already closed.","error");return
+        if self.confirm("Mark opportunity as lost?", "The opportunity will be closed and removed from the open forecast."):
+            self.submit("move",v,4)
 
     def new_activity(self,*_):
         if not self.customers:self.status.set_text("Register a customer first.");return
@@ -250,6 +359,7 @@ class CRM(Gtk.Window):
         if v:self.submit("finish",v)
 
 def main():
+    Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme",False)
     provider=Gtk.CssProvider();provider.load_from_data(CSS)
     Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(),provider,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
     window=CRM();window.show_all();Gtk.main()

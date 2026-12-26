@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="akdCRM functional and security" tests="47" failures="0" errors="0" skipped="0" time="0.005907160">
-<testcase classname="akdCRM functional and security" name="DOMAIN01 STRUCT copy" time="0.000002294"></testcase>
-<testcase classname="akdCRM functional and security" name="DOMAIN02 LIVE shared identity" time="0.000000722"></testcase>
-<testcase classname="akdCRM functional and security" name="DOMAIN03 LIVE isolation" time="0.000000511"></testcase>
-<testcase classname="akdCRM functional and security" name="DOMAIN04 NULL list sentinel" time="0.000001483"></testcase>
-<testcase classname="akdCRM functional and security" name="DOMAIN05 weighted pipeline" time="0.000002775"></testcase>
-<testcase classname="akdCRM functional and security" name="DOMAIN06 REF transition" time="0.000000912"></testcase>
-<testcase classname="akdCRM functional and security" name="DOMAIN07 cyclic GC and live list" time="0.000270597"></testcase>
-<testcase classname="akdCRM functional and security" name="DOMAIN08 statistical vector" time="0.000002555"></testcase>
+<testsuite name="akdCRM functional and security" tests="47" failures="0" errors="0" skipped="0" time="0.003098782">
+<testcase classname="akdCRM functional and security" name="DOMAIN01 STRUCT copy" time="0.000001662"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN02 LIVE shared identity" time="0.000000711"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN03 LIVE isolation" time="0.000000331"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN04 NULL list sentinel" time="0.000001743"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN05 weighted pipeline" time="0.000002363"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN06 REF transition" time="0.000000761"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN07 cyclic GC and live list" time="0.000052439"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN08 statistical vector" time="0.000001241"></testcase>
 <testcase classname="akdCRM functional and security" name="DOMAIN09 conversion" time="0.000000000"></testcase>
 <testcase classname="akdCRM functional and security" name="DOMAIN10 empty conversion" time="0.000000000"></testcase>
 <testcase classname="akdCRM functional and security" name="DOMAIN11 invalid email" time="0.000000000"></testcase>
@@ -18,10 +18,10 @@
 <testcase classname="akdCRM functional and security" name="DOMAIN16 JSON response accepted" time="0.000000000"></testcase>
 <testcase classname="akdCRM functional and security" name="DOMAIN17 JSON mismatch rejected" time="0.000000000"></testcase>
 <testcase classname="akdCRM functional and security" name="DOMAIN18 JSON type rejected" time="0.000000000"></testcase>
-<testcase classname="akdCRM functional and security" name="DOMAIN19 audit hashing" time="0.003466050"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN19 audit hashing" time="0.002184742"></testcase>
 <testcase classname="akdCRM functional and security" name="DOMAIN20 CSV formula neutralization" time="0.000000000"></testcase>
 <testcase classname="akdCRM functional and security" name="DOMAIN21 date round-trip" time="0.000000000"></testcase>
-<testcase classname="akdCRM functional and security" name="DB00 rollback with prerequisite" time="0.002159261"></testcase>
+<testcase classname="akdCRM functional and security" name="DB00 rollback with prerequisite" time="0.000852789"></testcase>
 <testcase classname="akdCRM functional and security" name="DB01 connects" time="0.000000000"></testcase>
 <testcase classname="akdCRM functional and security" name="DB02 schema" time="0.000000000"></testcase>
 <testcase classname="akdCRM functional and security" name="DB03 idempotent schema" time="0.000000000"></testcase>

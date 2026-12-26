@@ -13,3 +13,9 @@ set -e
 if [ "$rc" -ne 1 ]; then echo "Negative control did not exit 1: $rc"; exit 1; fi
 cat evidence/negative/test.log
 echo "Negative control correctly rejected (exit 1)."
+
+# Worker protocol and headless GTK presentation policies.
+python3 tests/test_worker.py > evidence/worker.log
+cat evidence/worker.log
+/usr/bin/python3 tests/test_ui_policy.py > evidence/ui-policy.log
+cat evidence/ui-policy.log
