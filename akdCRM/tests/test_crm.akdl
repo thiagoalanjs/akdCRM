@@ -1,0 +1,210 @@
+CALL_LIB AKQUALY;
+CALL_LIB AKDB;
+CALL_LIB AKJSON;
+CALL_LIB AKSYS;
+CALL_LIB AKSTAT;
+CALL_LIB AKTIME;
+CALL_LIB AKCRYPTO;
+CALL_LIB AKFILE;
+CALL_LIB AKCSV;
+CALL_LIB AKSTR;
+IMPORT "../src/domain.akdl";
+IMPORT "../src/storage.akdl";
+IMPORT "../src/integrations.akdl";
+
+Customer Fcc_TEST_CUSTOMER(Str $VR_EMAIL) ::
+    Customer $VR_C;
+    $VR_C.$VR_NAME="Alice O'Connor";
+    $VR_C.$VR_COMPANY="Northwind";
+    $VR_C.$VR_EMAIL=$VR_EMAIL;
+    ret $VR_C;
+::EFcc
+
+Bool Fcc_TEST_STRUCT_COPY() ::
+    Customer $VR_A=Fcc_TEST_CUSTOMER("alice@example.org");
+    Customer $VR_B=$VR_A;
+    $VR_B.$VR_NAME="New";
+    ret Fcc_ASSERTEQUALSTR($VR_A.$VR_NAME,"Alice O'Connor") && Fcc_ASSERTNOTEQUALSTR($VR_A.$VR_NAME,$VR_B.$VR_NAME);
+::EFcc
+
+Bool Fcc_TEST_LIVE_SHARE() ::
+    ActivityNode $VR_NODE;
+    $VR_NODE.$VR_TITLE="Call";
+    ActivityNode $VR_ALIAS=$VR_NODE;
+    $VR_ALIAS.$VR_DONE=TRUE;
+    ret Fcc_ASSERTTRUE($VR_NODE==$VR_ALIAS && $VR_NODE.$VR_DONE);
+::EFcc
+
+Bool Fcc_TEST_LIVE_ISOLATION() ::
+    ActivityNode $VR_A;
+    ActivityNode $VR_B;
+    $VR_A.$VR_DONE=TRUE;
+    ret Fcc_ASSERTTRUE($VR_A!=$VR_B && !$VR_B.$VR_DONE);
+::EFcc
+
+Bool Fcc_TEST_LIST_NULL() ::
+    ActivityNode $VR_HEAD=NULL;
+    $VR_HEAD=Fcc_ACTIVITY_PUSH($VR_HEAD,1,"Call",100,FALSE);
+    $VR_HEAD=Fcc_ACTIVITY_PUSH($VR_HEAD,2,"Meeting",50,TRUE);
+    ret Fcc_ASSERTEQUALINT(Fcc_OVERDUE($VR_HEAD,101),1) && Fcc_ASSERTTRUE($VR_HEAD.$VR_NEXT.$VR_NEXT==NULL);
+::EFcc
+
+Bool Fcc_TEST_FORECAST() ::
+    Opportunity $VR_A;
+    $VR_A.$VR_VALUE=10000;
+    $VR_A.$VR_STAGE=1;
+    $VR_A.$VR_PROBABILITY=35;
+    OpportunityNode $VR_HEAD=NULL;
+    $VR_HEAD=Fcc_APPEND_OPPORTUNITY($VR_HEAD,$VR_A);
+    $VR_A.$VR_VALUE=90000;
+    $VR_A.$VR_STAGE=3;
+    $VR_A.$VR_PROBABILITY=100;
+    $VR_HEAD=Fcc_APPEND_OPPORTUNITY($VR_HEAD,$VR_A);
+    ret Fcc_ASSERTEQUALINT(Fcc_FORECAST($VR_HEAD),3500) && Fcc_ASSERTEQUALINT(Fcc_COUNT_STAGE($VR_HEAD,Fcc_WON_STAGE),1) && Fcc_ASSERTEQUALINT(Fcc_COUNT_STAGE($VR_HEAD,Fcc_OPEN_STAGE),1);
+::EFcc
+
+Bool Fcc_TEST_REF() ::
+    Opportunity $VR_D;
+    $VR_D.$VR_STAGE=0;
+    IF !Fcc_COMPLETE_STAGE(REF $VR_D,1) ::
+        ret FALSE;
+    ::EIF
+    ret Fcc_ASSERTEQUALINT($VR_D.$VR_STAGE,1) && Fcc_ASSERTEQUALINT($VR_D.$VR_PROBABILITY,35);
+::EFcc
+
+Bool Fcc_TEST_GC_LIST() ::
+    Int $VR_I;
+    FOR $VR_I=0;$VR_I<500;$VR_I++ ::
+        ActivityNode $VR_A;
+        ActivityNode $VR_B;
+        $VR_A.$VR_NEXT=$VR_B;
+        $VR_B.$VR_NEXT=$VR_A;
+    ::EFOR
+    ActivityNode $VR_LIST=NULL;
+    FOR $VR_I=0;$VR_I<100;$VR_I++ ::
+        $VR_LIST=Fcc_ACTIVITY_PUSH($VR_LIST,$VR_I,"task",100,FALSE);
+    ::EFOR
+    ret Fcc_ASSERTEQUALINT(Fcc_OVERDUE($VR_LIST,101),100);
+::EFcc
+
+Bool Fcc_TEST_STAT() ::
+    Vector $VT_A[5]={2,3,4,5,6};
+    ret Fcc_ASSERTNEAR(Fcc_MEAN($VT_A),4.0,0.0000001) && Fcc_ASSERTNEAR(Fcc_SUM($VT_A),20.0,0.0000001);
+::EFcc
+
+Bool Fcc_TEST_DB_AVAILABLE() ::
+    ret Fcc_DBAVAILABLE("sqlite");
+::EFcc
+
+Bool Fcc_TEST_DB_TRANSACTION() ::
+    Database $VR_DB=Fcc_DBOPEN("sqlite",":memory:",3000);
+    IF $VR_DB==NULL ::
+        ret FALSE;
+    ::EIF
+    IF !Fcc_SCHEMA($VR_DB) ::
+        Fcc_DBCLOSE($VR_DB); ret FALSE;
+    ::EIF
+    Bool $VR_OK=Fcc_DBBEGIN($VR_DB);
+    $VR_OK=$VR_OK && Fcc_DBEXEC($VR_DB,"INSERT INTO customers(name,company,email,created) VALUES('x','y','z',1)",Fcc_JSONARRAY())==1;
+    $VR_OK=$VR_OK && Fcc_DBROLLBACK($VR_DB);
+    $VR_OK=$VR_OK && Fcc_COUNT_ROWS($VR_DB,"SELECT count(*) FROM customers")==0;
+    Fcc_DBCLOSE($VR_DB);
+    ret $VR_OK;
+::EFcc
+
+Bool Fcc_TEST_HASH() ::
+    ret Fcc_ASSERTEQUALINT(Fcc_STRLEN(Fcc_SHA256("audit event")),64) && Fcc_ASSERTNOTEQUALSTR(Fcc_SHA256("audit event"),Fcc_SHA256("altered event"));
+::EFcc
+
+Int Fcc_DB_CASES(Qualy $VR_Q) ::
+    Database $VR_DB=Fcc_DBOPEN("sqlite",":memory:",3000);
+    IF $VR_DB==NULL ::
+        Fcc_CHECK($VR_Q,"DB01 connects",FALSE,"SQLite unavailable");
+        ret 1;
+    ::EIF
+    Fcc_CHECK($VR_Q,"DB01 connects",TRUE,"");
+    IF !Fcc_SCHEMA($VR_DB) ::
+        Fcc_CHECK($VR_Q,"DB02 schema",FALSE,"Schema failed");
+        Fcc_DBCLOSE($VR_DB);
+        ret 1;
+    ::EIF
+    Fcc_CHECK($VR_Q,"DB02 schema",TRUE,"");
+    Fcc_CHECK($VR_Q,"DB03 idempotent schema",Fcc_SCHEMA($VR_DB),"");
+    Customer $VR_C=Fcc_TEST_CUSTOMER("alice@example.org");
+    Int $VR_ID=Fcc_ADD_CUSTOMER($VR_DB,$VR_C);
+    Fcc_CHECK($VR_Q,"DB04 add customer",Fcc_ASSERTTRUE($VR_ID>0),"");
+    Fcc_CHECK($VR_Q,"DB05 duplicate email rejected",Fcc_ASSERTEQUALINT(Fcc_ADD_CUSTOMER($VR_DB,$VR_C),0),"");
+    $VR_C.$VR_EMAIL="ALICE@example.org";
+    Fcc_CHECK($VR_Q,"DB06 case insensitive uniqueness",Fcc_ASSERTEQUALINT(Fcc_ADD_CUSTOMER($VR_DB,$VR_C),0),"");
+    $VR_C=Fcc_TEST_CUSTOMER("sql@example.org");
+    $VR_C.$VR_NAME="Robert'); DROP TABLE customers; --";
+    Fcc_CHECK($VR_Q,"DB07 SQL injection is data",Fcc_ASSERTTRUE(Fcc_ADD_CUSTOMER($VR_DB,$VR_C)>0),"");
+    Fcc_CHECK($VR_Q,"DB08 customer table intact",Fcc_ASSERTEQUALINT(Fcc_COUNT_ROWS($VR_DB,"SELECT count(*) FROM customers"),2),"");
+    Opportunity $VR_D;
+    $VR_D.$VR_CUSTOMER=$VR_ID;
+    $VR_D.$VR_TITLE="Website proposal";
+    $VR_D.$VR_VALUE=250000;
+    Int $VR_DEAL=Fcc_ADD_DEAL($VR_DB,$VR_D);
+    Fcc_CHECK($VR_Q,"DB09 add opportunity",Fcc_ASSERTTRUE($VR_DEAL>0),"");
+    $VR_D.$VR_CUSTOMER=9999;
+    Fcc_CHECK($VR_Q,"DB10 foreign key rejection",Fcc_ASSERTEQUALINT(Fcc_ADD_DEAL($VR_DB,$VR_D),0),"");
+    $VR_D.$VR_CUSTOMER=$VR_ID;
+    $VR_D.$VR_VALUE=-1;
+    Fcc_CHECK($VR_Q,"DB11 negative money rejected",Fcc_ASSERTEQUALINT(Fcc_ADD_DEAL($VR_DB,$VR_D),0),"");
+    Fcc_CHECK($VR_Q,"DB12 skip stage rejected",Fcc_ASSERTFALSE(Fcc_MOVE_DEAL($VR_DB,$VR_DEAL,3)),"");
+    Fcc_CHECK($VR_Q,"DB13 move to qualified",Fcc_ASSERTTRUE(Fcc_MOVE_DEAL($VR_DB,$VR_DEAL,1)),"");
+    Fcc_CHECK($VR_Q,"DB14 move to proposal",Fcc_ASSERTTRUE(Fcc_MOVE_DEAL($VR_DB,$VR_DEAL,2)),"");
+    Fcc_CHECK($VR_Q,"DB15 move to won",Fcc_ASSERTTRUE(Fcc_MOVE_DEAL($VR_DB,$VR_DEAL,3)),"");
+    Fcc_CHECK($VR_Q,"DB16 closed stage immutable",Fcc_ASSERTFALSE(Fcc_MOVE_DEAL($VR_DB,$VR_DEAL,4)),"");
+    DbResult $VR_R=Fcc_DBQUERY($VR_DB,"SELECT stage,probability FROM opportunities WHERE id=?",Fcc_ONE_INT($VR_DEAL));
+    Fcc_CHECK($VR_Q,"DB17 persisted stage",Fcc_ASSERTTRUE($VR_R!=NULL && Fcc_DBINT($VR_R,0,0)==3 && Fcc_DBINT($VR_R,0,1)==100),"");
+    Int $VR_TASK=Fcc_ADD_ACTIVITY($VR_DB,$VR_ID,"Call tomorrow",1000);
+    Fcc_CHECK($VR_Q,"DB18 schedule task",Fcc_ASSERTTRUE($VR_TASK>0),"");
+    Fcc_CHECK($VR_Q,"DB19 complete task",Fcc_ASSERTTRUE(Fcc_FINISH_ACTIVITY($VR_DB,$VR_TASK)),"");
+    Fcc_CHECK($VR_Q,"DB20 repeat completion rejected",Fcc_ASSERTFALSE(Fcc_FINISH_ACTIVITY($VR_DB,$VR_TASK)),"");
+    Fcc_CHECK($VR_Q,"DB21 no audit on rejection",Fcc_ASSERTEQUALINT(Fcc_COUNT_ROWS($VR_DB,"SELECT count(*) FROM audit"),8),"");
+    Fcc_CHECK($VR_Q,"DB22 audit digest lengths",Fcc_ASSERTEQUALINT(Fcc_COUNT_ROWS($VR_DB,"SELECT count(*) FROM audit WHERE length(digest)<>64"),0),"");
+    Fcc_CHECK($VR_Q,"DB23 export customer CSV",Fcc_ASSERTTRUE(Fcc_EXPORT_CUSTOMERS($VR_DB,"customers-test.csv")),"");
+    Csv $VR_CSV=Fcc_CSVREAD("customers-test.csv",",",TRUE);
+    Fcc_CHECK($VR_Q,"DB24 exported row count",Fcc_ASSERTTRUE($VR_CSV!=NULL && Fcc_CSVROWS($VR_CSV)==2),"");
+    DbResult $VR_ALL=Fcc_DBQUERY($VR_DB,"SELECT id,customer_id,title,amount,stage,probability FROM opportunities",Fcc_JSONARRAY());
+    Matrix $VT_M=Fcc_STAGE_MATRIX(Fcc_LOAD_DEALS($VR_ALL));
+    Fcc_CHECK($VR_Q,"DB25 pipeline matrix",Fcc_ASSERTNEAR($VT_M[3][0],1.0,0.0) && Fcc_ASSERTNEAR($VT_M[3][1],100.0,0.0),"");
+    Fcc_DBCLOSE($VR_DB);
+    ret 0;
+::EFcc
+
+Int Fcc_MAIN() ::
+    Qualy $VR_Q=Fcc_SUITE("akdCRM functional and security");
+    Fcc_TEST($VR_Q,"DOMAIN01 STRUCT copy",Fcc_TEST_STRUCT_COPY);
+    Fcc_TEST($VR_Q,"DOMAIN02 LIVE shared identity",Fcc_TEST_LIVE_SHARE);
+    Fcc_TEST($VR_Q,"DOMAIN03 LIVE isolation",Fcc_TEST_LIVE_ISOLATION);
+    Fcc_TEST($VR_Q,"DOMAIN04 NULL list sentinel",Fcc_TEST_LIST_NULL);
+    Fcc_TEST($VR_Q,"DOMAIN05 weighted pipeline",Fcc_TEST_FORECAST);
+    Fcc_TEST($VR_Q,"DOMAIN06 REF transition",Fcc_TEST_REF);
+    Fcc_TEST($VR_Q,"DOMAIN07 cyclic GC and live list",Fcc_TEST_GC_LIST);
+    Fcc_TEST($VR_Q,"DOMAIN08 statistical vector",Fcc_TEST_STAT);
+    Fcc_CHECK($VR_Q,"DOMAIN09 conversion",Fcc_ASSERTNEAR(Fcc_CONVERSION(3,1),75.0,0.0000001),"");
+    Fcc_CHECK($VR_Q,"DOMAIN10 empty conversion",Fcc_ASSERTNEAR(Fcc_CONVERSION(0,0),0.0,0.0),"");
+    Fcc_CHECK($VR_Q,"DOMAIN11 invalid email",Fcc_ASSERTFALSE(Fcc_EMAIL_OK("not-email")),"");
+    Fcc_CHECK($VR_Q,"DOMAIN12 control characters",Fcc_ASSERTFALSE(Fcc_TEXT_OK("hello\tworld",100)),"");
+    Fcc_CHECK($VR_Q,"DOMAIN13 empty text",Fcc_ASSERTFALSE(Fcc_TEXT_OK("   ",100)),"");
+    Fcc_CHECK($VR_Q,"DOMAIN14 CNPJ format",Fcc_ASSERTTRUE(Fcc_CNPJ_FORMAT("19131243000197")),"");
+    Fcc_CHECK($VR_Q,"DOMAIN15 URL injection rejected",Fcc_ASSERTFALSE(Fcc_CNPJ_FORMAT("../../../")),"");
+    Fcc_CHECK($VR_Q,"DOMAIN16 JSON response accepted",Fcc_ASSERTEQUALSTR(Fcc_COMPANY_NAME(Fcc_JSONPARSE("{\"cnpj\":\"19131243000197\",\"razao_social\":\"Example company\"}"),"19131243000197"),"Example company"),"");
+    Fcc_CHECK($VR_Q,"DOMAIN17 JSON mismatch rejected",Fcc_ASSERTEQUALSTR(Fcc_COMPANY_NAME(Fcc_JSONPARSE("{\"cnpj\":\"00000000000000\",\"razao_social\":\"Wrong\"}"),"19131243000197"),""),"");
+    Fcc_CHECK($VR_Q,"DOMAIN18 JSON type rejected",Fcc_ASSERTEQUALSTR(Fcc_COMPANY_NAME(Fcc_JSONPARSE("{\"cnpj\":\"19131243000197\",\"razao_social\":12}"),"19131243000197"),""),"");
+    Fcc_TEST($VR_Q,"DOMAIN19 audit hashing",Fcc_TEST_HASH);
+    Fcc_CHECK($VR_Q,"DOMAIN20 CSV formula neutralization",Fcc_ASSERTEQUALSTR(Fcc_CSV_SAFE("=1+1"),"'=1+1"),"");
+    Fcc_CHECK($VR_Q,"DOMAIN21 date round-trip",Fcc_ASSERTEQUALSTR(Fcc_TIMEISO(Fcc_DATEUTC(2026,12,25,12,0,0)),"2026-12-25T12:00:00Z"),"");
+    Fcc_TESTWITH($VR_Q,"DB00 rollback with prerequisite",Fcc_TEST_DB_AVAILABLE,Fcc_TEST_DB_TRANSACTION,Fcc_TEST_DB_AVAILABLE);
+    Fcc_DB_CASES($VR_Q);
+    IF Fcc_ENV("AKDCRM_NEGATIVE_CONTROL")=="1" ::
+        Fcc_CHECK($VR_Q,"CONTROL deliberate failure",FALSE,"Negative control");
+    ::EIF
+    Psh >> Fcc_TESTPASSED($VR_Q) >> "/" >> Fcc_TESTCOUNT($VR_Q) >> " passed; " >> Fcc_TESTFAILED($VR_Q) >> " failed; " >> Fcc_TESTSKIPPED($VR_Q) >> " skipped; callback ns: " >> Fcc_TESTDURATION($VR_Q) \L;
+    IF !Fcc_REPORTJSON($VR_Q,"results.json") || !Fcc_REPORTJUNIT($VR_Q,"junit.xml") ::
+        Psh >> Fcc_QUALYERR() \L; ret 1;
+    ::EIF
+    ret Fcc_TESTEXIT($VR_Q);
+::EFcc

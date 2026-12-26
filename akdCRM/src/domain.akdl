@@ -1,0 +1,162 @@
+CALL_LIB AKSTR;
+CALL_LIB AKREGEX;
+CALL_LIB AKSTAT;
+CALL_LIB AKTIME;
+CALL_LIB AKCRYPTO;
+
+DEFINITION CustomerId = Int;
+DEFINITION OpportunityId = Int;
+DEFINITION MoneyCents = Int;
+DEFINITION Probability = Int;
+
+STRUCT Customer ::
+    CustomerId $VR_ID;
+    Str $VR_NAME;
+    Str $VR_COMPANY;
+    Str $VR_EMAIL;
+::ESTRUCT
+
+STRUCT Opportunity ::
+    OpportunityId $VR_ID;
+    CustomerId $VR_CUSTOMER;
+    Str $VR_TITLE;
+    MoneyCents $VR_VALUE;
+    Int $VR_STAGE;
+    Probability $VR_PROBABILITY;
+::ESTRUCT
+
+LIVE STRUCT OpportunityNode ::
+    Opportunity $VR_DEAL;
+    OpportunityNode $VR_NEXT;
+::ESTRUCT
+
+LIVE STRUCT ActivityNode ::
+    Int $VR_ID;
+    Str $VR_TITLE;
+    Int $VR_DUE;
+    Bool $VR_DONE;
+    ActivityNode $VR_NEXT;
+::ESTRUCT
+
+FBACK Bool StageFilter(Int $VR_STAGE);
+
+Bool Fcc_TEXT_OK(Str $VR_TEXT, Int $VR_LIMIT) ::
+    ret Fcc_STRVALID($VR_TEXT) && Fcc_STRLEN(Fcc_TRIM($VR_TEXT)) > 0 && Fcc_STRLEN($VR_TEXT) <= $VR_LIMIT && !Fcc_REGEXTEST("[[:cntrl:]]",$VR_TEXT);
+::EFcc
+
+Bool Fcc_EMAIL_OK(Str $VR_EMAIL) ::
+    ret Fcc_TEXT_OK($VR_EMAIL, 254) && Fcc_REGEXMATCH("[^ @]+@[^ @]+[.][^ @]+",$VR_EMAIL);
+::EFcc
+
+Bool Fcc_CUSTOMER_OK(Customer $VR_C) ::
+    ret Fcc_TEXT_OK($VR_C.$VR_NAME,100) && Fcc_TEXT_OK($VR_C.$VR_COMPANY,100) && Fcc_EMAIL_OK($VR_C.$VR_EMAIL);
+::EFcc
+
+Bool Fcc_OPPORTUNITY_OK(Opportunity $VR_D) ::
+    CONST Int $VR_MAX_VALUE = 1000000000;
+    ret $VR_D.$VR_CUSTOMER>0 && Fcc_TEXT_OK($VR_D.$VR_TITLE,120) && $VR_D.$VR_VALUE>0 && $VR_D.$VR_VALUE<=$VR_MAX_VALUE && $VR_D.$VR_STAGE>=0 && $VR_D.$VR_STAGE<=4 && $VR_D.$VR_PROBABILITY>=0 && $VR_D.$VR_PROBABILITY<=100;
+::EFcc
+
+Int Fcc_STAGE_PROBABILITY(Int $VR_STAGE) ::
+    SWITCH $VR_STAGE ::
+        CASE 0 :: ret 10; ::ECASE
+        CASE 1 :: ret 35; ::ECASE
+        CASE 2 :: ret 70; ::ECASE
+        CASE 3 :: ret 100; ::ECASE
+        DEFAULT :: ret 0; ::ECASE
+    ::ESWITCH
+::EFcc
+
+Bool Fcc_CAN_MOVE(Int $VR_FROM, Int $VR_TO) ::
+    IF $VR_FROM < 0 || $VR_FROM > 2 || $VR_TO < 0 || $VR_TO > 4 ::
+        ret FALSE;
+    ::EIF
+    ret $VR_TO == $VR_FROM+1 || $VR_TO == 4;
+::EFcc
+
+Bool Fcc_OPEN_STAGE(Int $VR_STAGE) ::
+    ret $VR_STAGE>=0 && $VR_STAGE<3;
+::EFcc
+
+Bool Fcc_WON_STAGE(Int $VR_STAGE) ::
+    ret $VR_STAGE==3;
+::EFcc
+
+Bool Fcc_COMPLETE_STAGE(REF Opportunity $VR_DEAL, Int $VR_TO) ::
+    IF !Fcc_CAN_MOVE($VR_DEAL.$VR_STAGE,$VR_TO) ::
+        ret FALSE;
+    ::EIF
+    $VR_DEAL.$VR_STAGE=$VR_TO;
+    $VR_DEAL.$VR_PROBABILITY=Fcc_STAGE_PROBABILITY($VR_TO);
+    ret TRUE;
+::EFcc
+
+OpportunityNode Fcc_APPEND_OPPORTUNITY(OpportunityNode $VR_HEAD, Opportunity $VR_DEAL) ::
+    OpportunityNode $VR_NODE;
+    $VR_NODE.$VR_DEAL=$VR_DEAL;
+    $VR_NODE.$VR_NEXT=$VR_HEAD;
+    ret $VR_NODE;
+::EFcc
+
+Int Fcc_COUNT_STAGE(OpportunityNode $VR_HEAD, StageFilter $VR_FILTER) ::
+    Int $VR_N=0;
+    WHILE $VR_HEAD!=NULL ::
+        IF $VR_FILTER($VR_HEAD.$VR_DEAL.$VR_STAGE) ::
+            $VR_N++;
+        ::EIF
+        $VR_HEAD=$VR_HEAD.$VR_NEXT;
+    ::EWHILE
+    ret $VR_N;
+::EFcc
+
+MoneyCents Fcc_FORECAST(OpportunityNode $VR_HEAD) ::
+    MoneyCents $VR_TOTAL=0;
+    WHILE $VR_HEAD!=NULL ::
+        IF Fcc_OPEN_STAGE($VR_HEAD.$VR_DEAL.$VR_STAGE) ::
+            $VR_TOTAL += ($VR_HEAD.$VR_DEAL.$VR_VALUE*$VR_HEAD.$VR_DEAL.$VR_PROBABILITY)/100;
+        ::EIF
+        $VR_HEAD=$VR_HEAD.$VR_NEXT;
+    ::EWHILE
+    ret $VR_TOTAL;
+::EFcc
+
+ActivityNode Fcc_ACTIVITY_PUSH(ActivityNode $VR_HEAD, Int $VR_ID, Str $VR_TITLE, Int $VR_DUE, Bool $VR_DONE) ::
+    ActivityNode $VR_NODE;
+    $VR_NODE.$VR_ID=$VR_ID;
+    $VR_NODE.$VR_TITLE=$VR_TITLE;
+    $VR_NODE.$VR_DUE=$VR_DUE;
+    $VR_NODE.$VR_DONE=$VR_DONE;
+    $VR_NODE.$VR_NEXT=$VR_HEAD;
+    ret $VR_NODE;
+::EFcc
+
+Int Fcc_OVERDUE(ActivityNode $VR_HEAD, Int $VR_NOW) ::
+    Int $VR_COUNT=0;
+    WHILE $VR_HEAD!=NULL ::
+        IF !$VR_HEAD.$VR_DONE && $VR_HEAD.$VR_DUE < $VR_NOW ::
+            $VR_COUNT++;
+        ::EIF
+        $VR_HEAD=$VR_HEAD.$VR_NEXT;
+    ::EWHILE
+    ret $VR_COUNT;
+::EFcc
+
+Double Fcc_CONVERSION(Int $VR_WON, Int $VR_LOST) ::
+    IF $VR_WON+$VR_LOST==0 ::
+        ret 0.0;
+    ::EIF
+    ret Double($VR_WON)*100.0/Double($VR_WON+$VR_LOST);
+::EFcc
+
+Matrix Fcc_STAGE_MATRIX(OpportunityNode $VR_HEAD) ::
+    Matrix $VT_M[5][2]={{0,0},{0,0},{0,0},{0,0},{0,0}};
+    WHILE $VR_HEAD!=NULL ::
+        Int $VR_STAGE=$VR_HEAD.$VR_DEAL.$VR_STAGE;
+        IF $VR_STAGE>=0 && $VR_STAGE<=4 ::
+            $VT_M[$VR_STAGE][0]=$VT_M[$VR_STAGE][0]+1.0;
+            $VT_M[$VR_STAGE][1]=$VT_M[$VR_STAGE][1]+Double($VR_HEAD.$VR_DEAL.$VR_PROBABILITY);
+        ::EIF
+        $VR_HEAD=$VR_HEAD.$VR_NEXT;
+    ::EWHILE
+    ret $VT_M;
+::EFcc

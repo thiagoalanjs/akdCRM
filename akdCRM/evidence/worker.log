@@ -1,0 +1,13 @@
+PASS | fresh dashboard
+PASS | customer persisted across worker invocations
+PASS | duplicate rejection preserved one row
+PASS | invalid transition rejected
+PASS | valid transition
+PASS | forecast calculation
+PASS | matrix projection
+PASS | overdue activity computed
+PASS | activity done
+PASS | duplicate completion blocked
+PASS | CSV exported
+PASS | invalid external lookup refused
+12/12 worker checks passed

@@ -1,0 +1,3 @@
+ID,Contact,Company,Email
+1,Alice O'Connor,Northwind,alice@example.org
+2,Robert'); DROP TABLE customers; --,Northwind,sql@example.org

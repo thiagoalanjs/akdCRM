@@ -1,0 +1,18 @@
+IMPORT "../src/domain.akdl";
+Int Fcc_MAIN() ::
+    Customer $VR_C;
+    $VR_C.$VR_NAME="Alice";
+    $VR_C.$VR_COMPANY="North";
+    $VR_C.$VR_EMAIL="alice@example.com";
+    Psh >> Fcc_CUSTOMER_OK($VR_C) \L;
+    Opportunity $VR_D;
+    $VR_D.$VR_CUSTOMER=1;
+    $VR_D.$VR_TITLE="Proposal";
+    $VR_D.$VR_VALUE=10000;
+    $VR_D.$VR_STAGE=0;
+    $VR_D.$VR_PROBABILITY=10;
+    OpportunityNode $VR_LIST=NULL;
+    $VR_LIST=Fcc_APPEND_OPPORTUNITY($VR_LIST,$VR_D);
+    Psh >> Fcc_FORECAST($VR_LIST) \L;
+    ret 0;
+::EFcc

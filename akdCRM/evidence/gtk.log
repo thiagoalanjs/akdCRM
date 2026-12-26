@@ -1,0 +1,1 @@
+GTK3 import and Python syntax check passed. Gtk.init_check returned false (no working graphical display).

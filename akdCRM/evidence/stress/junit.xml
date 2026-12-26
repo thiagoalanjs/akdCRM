@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="akdCRM functional and security" tests="47" failures="0" errors="0" skipped="0" time="0.006310051">
+<testcase classname="akdCRM functional and security" name="DOMAIN01 STRUCT copy" time="0.000002024"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN02 LIVE shared identity" time="0.000002365"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN03 LIVE isolation" time="0.000004088"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN04 NULL list sentinel" time="0.000004569"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN05 weighted pipeline" time="0.000004979"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN06 REF transition" time="0.000000812"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN07 cyclic GC and live list" time="0.001441497"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN08 statistical vector" time="0.000009919"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN09 conversion" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN10 empty conversion" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN11 invalid email" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN12 control characters" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN13 empty text" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN14 CNPJ format" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN15 URL injection rejected" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN16 JSON response accepted" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN17 JSON mismatch rejected" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN18 JSON type rejected" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN19 audit hashing" time="0.003191836"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN20 CSV formula neutralization" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN21 date round-trip" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB00 rollback with prerequisite" time="0.001647962"></testcase>
+<testcase classname="akdCRM functional and security" name="DB01 connects" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB02 schema" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB03 idempotent schema" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB04 add customer" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB05 duplicate email rejected" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB06 case insensitive uniqueness" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB07 SQL injection is data" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB08 customer table intact" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB09 add opportunity" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB10 foreign key rejection" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB11 negative money rejected" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB12 skip stage rejected" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB13 move to qualified" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB14 move to proposal" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB15 move to won" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB16 closed stage immutable" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB17 persisted stage" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB18 schedule task" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB19 complete task" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB20 repeat completion rejected" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB21 no audit on rejection" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB22 audit digest lengths" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB23 export customer CSV" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB24 exported row count" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB25 pipeline matrix" time="0.000000000"></testcase>
+</testsuite>

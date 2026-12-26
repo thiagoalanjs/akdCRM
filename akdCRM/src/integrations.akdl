@@ -1,0 +1,36 @@
+CALL_LIB AKNET;
+CALL_LIB AKJSON;
+CALL_LIB AKSTR;
+CALL_LIB AKREGEX;
+IMPORT "domain.akdl";
+
+Bool Fcc_CNPJ_FORMAT(Str $VR_CNPJ) ::
+    ret Fcc_REGEXMATCH("[0-9A-Z]{12}[0-9]{2}",$VR_CNPJ);
+::EFcc
+
+Str Fcc_COMPANY_NAME(Json $VR_J, Str $VR_CNPJ) ::
+    IF $VR_J==NULL || Fcc_JSONTYPE($VR_J)!="object" ::
+        ret "";
+    ::EIF
+    Json $VR_KEY=Fcc_JSONGET($VR_J,"cnpj");
+    Json $VR_NAME=Fcc_JSONGET($VR_J,"razao_social");
+    IF $VR_KEY==NULL || $VR_NAME==NULL || Fcc_JSONTYPE($VR_KEY)!="string" || Fcc_JSONTYPE($VR_NAME)!="string" ::
+        ret "";
+    ::EIF
+    IF Fcc_JSONTEXT($VR_KEY)!=$VR_CNPJ || !Fcc_TEXT_OK(Fcc_JSONTEXT($VR_NAME),100) ::
+        ret "";
+    ::EIF
+    ret Fcc_JSONTEXT($VR_NAME);
+::EFcc
+
+Str Fcc_LOOKUP_COMPANY(Str $VR_CNPJ) ::
+    IF !Fcc_CNPJ_FORMAT($VR_CNPJ) ::
+        ret "";
+    ::EIF
+    Fcc_HTTPLIMIT(1048576);
+    HttpResponse $VR_R=Fcc_HTTPGET(Fcc_STRCAT("https://brasilapi.com.br/api/cnpj/v1/",$VR_CNPJ),5000);
+    IF $VR_R==NULL || Fcc_HTTPSTATUS($VR_R)!=200 ::
+        ret "";
+    ::EIF
+    ret Fcc_COMPANY_NAME(Fcc_HTTPJSON($VR_R),$VR_CNPJ);
+::EFcc

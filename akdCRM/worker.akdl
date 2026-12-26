@@ -1,0 +1,171 @@
+CALL_LIB AKDB;
+CALL_LIB AKJSON;
+CALL_LIB AKSYS;
+CALL_LIB AKSTR;
+CALL_LIB AKREGEX;
+CALL_LIB AKCONVERT;
+CALL_LIB AKTIME;
+CALL_LIB AKFORMAT;
+CALL_LIB AKSTAT;
+CALL_LIB AKCSV;
+IMPORT "src/domain.akdl";
+IMPORT "src/storage.akdl";
+IMPORT "src/integrations.akdl";
+
+Int Fcc_ERROR(Str $VR_M) ::
+    Psh >> "ERROR: " >> $VR_M \L;
+    ret 1;
+::EFcc
+
+Bool Fcc_NUMBER(Str $VR_N) ::
+    ret Fcc_REGEXMATCH("[0-9]{1,12}",$VR_N) && Fcc_CANINT($VR_N,10);
+::EFcc
+
+Int Fcc_PRINT_ROWS(DbResult $VR_R) ::
+    IF $VR_R==NULL ::
+        ret Fcc_ERROR("Query failed.");
+    ::EIF
+    Int $VR_I,$VR_J;
+    FOR $VR_I=0;$VR_I<Fcc_DBROWS($VR_R);$VR_I++ ::
+        FOR $VR_J=0;$VR_J<Fcc_DBCOLS($VR_R);$VR_J++ ::
+            IF $VR_J>0 ::
+                Psh >> "\t";
+            ::EIF
+            Psh >> Fcc_DBTEXT($VR_R,$VR_I,$VR_J);
+        ::EFOR
+        Psh >> "" \L;
+    ::EFOR
+    ret 0;
+::EFcc
+
+Int Fcc_DASHBOARD(Database $VR_DB) ::
+    DbResult $VR_D=Fcc_DBQUERY($VR_DB,"SELECT id,customer_id,title,amount,stage,probability FROM opportunities ORDER BY id",Fcc_JSONARRAY());
+    DbResult $VR_A=Fcc_DBQUERY($VR_DB,"SELECT id,title,due,done FROM activities ORDER BY due DESC",Fcc_JSONARRAY());
+    IF $VR_D==NULL || $VR_A==NULL ::
+        ret Fcc_ERROR("Dashboard query failed.");
+    ::EIF
+    OpportunityNode $VR_HEAD=Fcc_LOAD_DEALS($VR_D);
+    ActivityNode $VR_TASKS=Fcc_LOAD_ACTIVITIES($VR_A);
+    Int $VR_WON=Fcc_COUNT_STAGE($VR_HEAD,Fcc_WON_STAGE);
+    Int $VR_OPEN=Fcc_COUNT_STAGE($VR_HEAD,Fcc_OPEN_STAGE);
+    Int $VR_LOST=Fcc_DBROWS($VR_D)-$VR_WON-$VR_OPEN;
+    Vector $VT_COUNTS[5]={0,0,0,0,0};
+    Int $VR_I;
+    FOR $VR_I=0;$VR_I<Fcc_DBROWS($VR_D);$VR_I++ ::
+        Int $VR_S=Fcc_DBINT($VR_D,$VR_I,4);
+        $VT_COUNTS[$VR_S]=$VT_COUNTS[$VR_S]+1.0;
+    ::EFOR
+    Psh >> Fcc_COUNT_ROWS($VR_DB,"SELECT count(*) FROM customers") >> "\t" >> $VR_OPEN >> "\t" >> Fcc_FMTMONEY(Fcc_FORECAST($VR_HEAD),"R$ ",",",".") >> "\t" >> Fcc_FMTFIXED(Fcc_CONVERSION($VR_WON,$VR_LOST),1) >> "%" >> "\t" >> Fcc_OVERDUE($VR_TASKS,Fcc_NOW()) >> "\t" >> Int(Fcc_SUM($VT_COUNTS)) \L;
+    ret 0;
+::EFcc
+
+Int Fcc_RUN(Database $VR_DB, Str $VR_CMD) ::
+    Int $VR_N=Fcc_ARGCOUNT();
+    IF $VR_CMD=="init" && $VR_N==1 ::
+        Psh >> "OK: database ready." \L; ret 0;
+    ::EIF
+    IF $VR_CMD=="customers" && $VR_N==1 ::
+        ret Fcc_PRINT_ROWS(Fcc_DBQUERY($VR_DB,"SELECT id,name,company,email FROM customers ORDER BY name,id",Fcc_JSONARRAY()));
+    ::EIF
+    IF $VR_CMD=="deals" && $VR_N==1 ::
+        ret Fcc_PRINT_ROWS(Fcc_DBQUERY($VR_DB,"SELECT o.id,c.name,o.title,o.amount,o.stage,o.probability FROM opportunities o JOIN customers c ON c.id=o.customer_id ORDER BY o.stage,o.id",Fcc_JSONARRAY()));
+    ::EIF
+    IF $VR_CMD=="activities" && $VR_N==1 ::
+        ret Fcc_PRINT_ROWS(Fcc_DBQUERY($VR_DB,"SELECT a.id,c.name,a.title,a.due,a.done FROM activities a JOIN customers c ON c.id=a.customer_id ORDER BY a.done,a.due",Fcc_JSONARRAY()));
+    ::EIF
+    IF $VR_CMD=="audit" && $VR_N==1 ::
+        ret Fcc_PRINT_ROWS(Fcc_DBQUERY($VR_DB,"SELECT id,entity,entity_id,action,ts,digest FROM audit ORDER BY id DESC LIMIT 250",Fcc_JSONARRAY()));
+    ::EIF
+    IF $VR_CMD=="stage-metrics" && $VR_N==1 ::
+        DbResult $VR_R=Fcc_DBQUERY($VR_DB,"SELECT id,customer_id,title,amount,stage,probability FROM opportunities",Fcc_JSONARRAY());
+        IF $VR_R==NULL ::
+            ret Fcc_ERROR("Stage metrics unavailable.");
+        ::EIF
+        Matrix $VT_M=Fcc_STAGE_MATRIX(Fcc_LOAD_DEALS($VR_R));
+        Int $VR_I;
+        FOR $VR_I=0;$VR_I<5;$VR_I++ ::
+            Double $VR_AVG=0.0;
+            IF $VT_M[$VR_I][0]>0.0 ::
+                $VR_AVG=$VT_M[$VR_I][1]/$VT_M[$VR_I][0];
+            ::EIF
+            Psh >> $VR_I >> "\t" >> Int($VT_M[$VR_I][0]) >> "\t" >> Fcc_FMTFIXED($VR_AVG,1) >> "%" \L;
+        ::EFOR
+        ret 0;
+    ::EIF
+    IF $VR_CMD=="export" && $VR_N==2 ::
+        IF Fcc_EXPORT_CUSTOMERS($VR_DB,Fcc_ARG(1)) ::
+            Psh >> "OK: customer CSV exported." \L; ret 0;
+        ::EIF
+        ret Fcc_ERROR("Unable to export file.");
+    ::EIF
+    IF $VR_CMD=="dashboard" && $VR_N==1 ::
+        ret Fcc_DASHBOARD($VR_DB);
+    ::EIF
+    IF $VR_CMD=="add-customer" && $VR_N==4 ::
+        Customer $VR_C;
+        $VR_C.$VR_NAME=Fcc_ARG(1);
+        $VR_C.$VR_COMPANY=Fcc_ARG(2);
+        $VR_C.$VR_EMAIL=Fcc_ARG(3);
+        Int $VR_ID=Fcc_ADD_CUSTOMER($VR_DB,$VR_C);
+        IF $VR_ID>0 ::
+            Psh >> "OK: customer registered." \L; ret 0;
+        ::EIF
+        ret Fcc_ERROR("Invalid or duplicate customer.");
+    ::EIF
+    IF $VR_CMD=="add-deal" && $VR_N==4 && Fcc_NUMBER(Fcc_ARG(1)) && Fcc_NUMBER(Fcc_ARG(3)) ::
+        Opportunity $VR_DEAL;
+        $VR_DEAL.$VR_CUSTOMER=Fcc_PARSEINT(Fcc_ARG(1),10);
+        $VR_DEAL.$VR_TITLE=Fcc_ARG(2);
+        $VR_DEAL.$VR_VALUE=Fcc_PARSEINT(Fcc_ARG(3),10);
+        IF Fcc_ADD_DEAL($VR_DB,$VR_DEAL)>0 ::
+            Psh >> "OK: opportunity created." \L; ret 0;
+        ::EIF
+        ret Fcc_ERROR("Invalid customer or opportunity amount.");
+    ::EIF
+    IF $VR_CMD=="move" && $VR_N==3 && Fcc_NUMBER(Fcc_ARG(1)) && Fcc_NUMBER(Fcc_ARG(2)) ::
+        IF Fcc_MOVE_DEAL($VR_DB,Fcc_PARSEINT(Fcc_ARG(1),10),Fcc_PARSEINT(Fcc_ARG(2),10)) ::
+            Psh >> "OK: stage updated." \L; ret 0;
+        ::EIF
+        ret Fcc_ERROR("Stage transition rejected.");
+    ::EIF
+    IF $VR_CMD=="add-activity" && $VR_N==4 && Fcc_NUMBER(Fcc_ARG(1)) && Fcc_NUMBER(Fcc_ARG(3)) ::
+        IF Fcc_ADD_ACTIVITY($VR_DB,Fcc_PARSEINT(Fcc_ARG(1),10),Fcc_ARG(2),Fcc_PARSEINT(Fcc_ARG(3),10))>0 ::
+            Psh >> "OK: activity scheduled." \L; ret 0;
+        ::EIF
+        ret Fcc_ERROR("Invalid activity.");
+    ::EIF
+    IF $VR_CMD=="finish" && $VR_N==2 && Fcc_NUMBER(Fcc_ARG(1)) ::
+        IF Fcc_FINISH_ACTIVITY($VR_DB,Fcc_PARSEINT(Fcc_ARG(1),10)) ::
+            Psh >> "OK: activity completed." \L; ret 0;
+        ::EIF
+        ret Fcc_ERROR("Activity missing or already completed.");
+    ::EIF
+    IF $VR_CMD=="lookup" && $VR_N==2 ::
+        Str $VR_NAME=Fcc_LOOKUP_COMPANY(Fcc_UPPER(Fcc_ARG(1)));
+        IF $VR_NAME!="" ::
+            Psh >> $VR_NAME \L; ret 0;
+        ::EIF
+        ret Fcc_ERROR("Invalid CNPJ, company unavailable or API failure. Local data unchanged.");
+    ::EIF
+    ret Fcc_ERROR("Unknown command or invalid arguments.");
+::EFcc
+
+Int Fcc_MAIN() ::
+    IF Fcc_ARGCOUNT()<1 ::
+        ret Fcc_ERROR("Use init, customers, deals, activities, audit, dashboard, add-customer, add-deal, move, add-activity, finish or lookup.");
+    ::EIF
+    Str $VR_PATH=Fcc_ENV("AKDCRM_DB");
+    IF $VR_PATH=="" ::
+        $VR_PATH="data/crm.sqlite";
+    ::EIF
+    Database $VR_DB=Fcc_DBOPEN("sqlite",$VR_PATH,3000);
+    IF $VR_DB==NULL ::
+        ret Fcc_ERROR("Cannot open database.");
+    ::EIF
+    IF !Fcc_SCHEMA($VR_DB) ::
+        Fcc_DBCLOSE($VR_DB); ret Fcc_ERROR("Cannot initialize schema.");
+    ::EIF
+    Int $VR_RC=Fcc_RUN($VR_DB,Fcc_ARG(0));
+    Fcc_DBCLOSE($VR_DB);
+    ret $VR_RC;
+::EFcc

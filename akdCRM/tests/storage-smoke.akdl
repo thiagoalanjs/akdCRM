@@ -1,0 +1,26 @@
+CALL_LIB AKDB;
+CALL_LIB AKJSON;
+IMPORT "../src/domain.akdl";
+IMPORT "../src/storage.akdl";
+
+Int Fcc_MAIN() ::
+    Database $VR_DB=Fcc_DBOPEN("sqlite",":memory:",3000);
+    ASSERT $VR_DB!=NULL;
+    ASSERT Fcc_SCHEMA($VR_DB);
+    Customer $VR_C;
+    $VR_C.$VR_NAME="Alice";
+    $VR_C.$VR_COMPANY="North";
+    $VR_C.$VR_EMAIL="alice@example.com";
+    Int $VR_ID=Fcc_ADD_CUSTOMER($VR_DB,$VR_C);
+    Psh >> $VR_ID \L;
+    Opportunity $VR_O;
+    $VR_O.$VR_CUSTOMER=$VR_ID;
+    $VR_O.$VR_TITLE="Demo";
+    $VR_O.$VR_VALUE=12345;
+    Int $VR_D=Fcc_ADD_DEAL($VR_DB,$VR_O);
+    ASSERT $VR_D>0;
+    ASSERT Fcc_MOVE_DEAL($VR_DB,$VR_D,1);
+    Psh >> Fcc_COUNT_ROWS($VR_DB,"SELECT count(*) FROM audit") \L;
+    Fcc_DBCLOSE($VR_DB);
+    ret 0;
+::EFcc

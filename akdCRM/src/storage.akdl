@@ -1,0 +1,211 @@
+CALL_LIB AKDB;
+CALL_LIB AKJSON;
+CALL_LIB AKTIME;
+CALL_LIB AKCRYPTO;
+CALL_LIB AKSTR;
+CALL_LIB AKCSV;
+IMPORT "domain.akdl";
+
+Json Fcc_ONE_INT(Int $VR_ID) ::
+    Json $VR_P=Fcc_JSONARRAY();
+    Fcc_JSONPUSH($VR_P,Fcc_JSONFROMINT($VR_ID));
+    ret $VR_P;
+::EFcc
+
+Bool Fcc_SCHEMA(Database $VR_DB) ::
+    IF Fcc_DBEXEC($VR_DB,"PRAGMA foreign_keys=ON",Fcc_JSONARRAY())<0 ::
+        ret FALSE;
+    ::EIF
+    IF Fcc_DBEXEC($VR_DB,"CREATE TABLE IF NOT EXISTS customers(id INTEGER PRIMARY KEY,name TEXT NOT NULL,company TEXT NOT NULL,email TEXT NOT NULL UNIQUE COLLATE NOCASE,created INTEGER NOT NULL)",Fcc_JSONARRAY())<0 ::
+        ret FALSE;
+    ::EIF
+    IF Fcc_DBEXEC($VR_DB,"CREATE TABLE IF NOT EXISTS opportunities(id INTEGER PRIMARY KEY,customer_id INTEGER NOT NULL REFERENCES customers(id),title TEXT NOT NULL,amount INTEGER NOT NULL CHECK(typeof(amount)='integer' AND amount BETWEEN 1 AND 1000000000),stage INTEGER NOT NULL CHECK(stage BETWEEN 0 AND 4),probability INTEGER NOT NULL CHECK(probability BETWEEN 0 AND 100),created INTEGER NOT NULL)",Fcc_JSONARRAY())<0 ::
+        ret FALSE;
+    ::EIF
+    IF Fcc_DBEXEC($VR_DB,"CREATE TABLE IF NOT EXISTS activities(id INTEGER PRIMARY KEY,customer_id INTEGER NOT NULL REFERENCES customers(id),title TEXT NOT NULL,due INTEGER NOT NULL,done INTEGER NOT NULL DEFAULT 0 CHECK(done IN (0,1)))",Fcc_JSONARRAY())<0 ::
+        ret FALSE;
+    ::EIF
+    IF Fcc_DBEXEC($VR_DB,"CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,entity TEXT NOT NULL,entity_id INTEGER NOT NULL,action TEXT NOT NULL,ts INTEGER NOT NULL,digest TEXT NOT NULL)",Fcc_JSONARRAY())<0 ::
+        ret FALSE;
+    ::EIF
+    ret TRUE;
+::EFcc
+
+Int Fcc_LAST_ID(Database $VR_DB) ::
+    DbResult $VR_R=Fcc_DBQUERY($VR_DB,"SELECT last_insert_rowid()",Fcc_JSONARRAY());
+    IF $VR_R==NULL ::
+        ret 0;
+    ::EIF
+    ret Fcc_DBINT($VR_R,0,0);
+::EFcc
+
+Bool Fcc_AUDIT(Database $VR_DB, Str $VR_ENTITY, Int $VR_ID, Str $VR_ACTION) ::
+    Int $VR_TS=Fcc_NOW();
+    Json $VR_P=Fcc_JSONARRAY();
+    Fcc_JSONPUSH($VR_P,Fcc_JSONFROMSTR($VR_ENTITY));
+    Fcc_JSONPUSH($VR_P,Fcc_JSONFROMINT($VR_ID));
+    Fcc_JSONPUSH($VR_P,Fcc_JSONFROMSTR($VR_ACTION));
+    Fcc_JSONPUSH($VR_P,Fcc_JSONFROMINT($VR_TS));
+    Str $VR_HASH=Fcc_SHA256(Fcc_JSONSTR($VR_P));
+    IF Fcc_STRLEN($VR_HASH)!=64 ::
+        ret FALSE;
+    ::EIF
+    Fcc_JSONPUSH($VR_P,Fcc_JSONFROMSTR($VR_HASH));
+    ret Fcc_DBEXEC($VR_DB,"INSERT INTO audit(entity,entity_id,action,ts,digest) VALUES(?,?,?,?,?)",$VR_P)==1;
+::EFcc
+
+Int Fcc_ADD_CUSTOMER(Database $VR_DB, Customer $VR_C) ::
+    IF !Fcc_CUSTOMER_OK($VR_C) || !Fcc_DBBEGIN($VR_DB) ::
+        ret 0;
+    ::EIF
+    Json $VR_P=Fcc_JSONARRAY();
+    Fcc_JSONPUSH($VR_P,Fcc_JSONFROMSTR(Fcc_TRIM($VR_C.$VR_NAME)));
+    Fcc_JSONPUSH($VR_P,Fcc_JSONFROMSTR(Fcc_TRIM($VR_C.$VR_COMPANY)));
+    Fcc_JSONPUSH($VR_P,Fcc_JSONFROMSTR(Fcc_TRIM($VR_C.$VR_EMAIL)));
+    Fcc_JSONPUSH($VR_P,Fcc_JSONFROMINT(Fcc_NOW()));
+    IF Fcc_DBEXEC($VR_DB,"INSERT INTO customers(name,company,email,created) VALUES(?,?,?,?)",$VR_P)!=1 ::
+        Fcc_DBROLLBACK($VR_DB);
+        ret 0;
+    ::EIF
+    Int $VR_ID=Fcc_LAST_ID($VR_DB);
+    IF $VR_ID<=0 || !Fcc_AUDIT($VR_DB,"customer",$VR_ID,"create") || !Fcc_DBCOMMIT($VR_DB) ::
+        Fcc_DBROLLBACK($VR_DB);
+        ret 0;
+    ::EIF
+    ret $VR_ID;
+::EFcc
+
+Int Fcc_ADD_DEAL(Database $VR_DB, Opportunity $VR_D) ::
+    $VR_D.$VR_STAGE=0;
+    $VR_D.$VR_PROBABILITY=Fcc_STAGE_PROBABILITY(0);
+    IF !Fcc_OPPORTUNITY_OK($VR_D) || !Fcc_DBBEGIN($VR_DB) ::
+        ret 0;
+    ::EIF
+    Json $VR_P=Fcc_ONE_INT($VR_D.$VR_CUSTOMER);
+    Fcc_JSONPUSH($VR_P,Fcc_JSONFROMSTR(Fcc_TRIM($VR_D.$VR_TITLE)));
+    Fcc_JSONPUSH($VR_P,Fcc_JSONFROMINT($VR_D.$VR_VALUE));
+    Fcc_JSONPUSH($VR_P,Fcc_JSONFROMINT($VR_D.$VR_STAGE));
+    Fcc_JSONPUSH($VR_P,Fcc_JSONFROMINT($VR_D.$VR_PROBABILITY));
+    Fcc_JSONPUSH($VR_P,Fcc_JSONFROMINT(Fcc_NOW()));
+    IF Fcc_DBEXEC($VR_DB,"INSERT INTO opportunities(customer_id,title,amount,stage,probability,created) VALUES(?,?,?,?,?,?)",$VR_P)!=1 ::
+        Fcc_DBROLLBACK($VR_DB);
+        ret 0;
+    ::EIF
+    Int $VR_ID=Fcc_LAST_ID($VR_DB);
+    IF $VR_ID<=0 || !Fcc_AUDIT($VR_DB,"opportunity",$VR_ID,"create") || !Fcc_DBCOMMIT($VR_DB) ::
+        Fcc_DBROLLBACK($VR_DB); ret 0;
+    ::EIF
+    ret $VR_ID;
+::EFcc
+
+Bool Fcc_MOVE_DEAL(Database $VR_DB, Int $VR_ID, Int $VR_TARGET) ::
+    IF !Fcc_DBBEGIN($VR_DB) ::
+        ret FALSE;
+    ::EIF
+    DbResult $VR_R=Fcc_DBQUERY($VR_DB,"SELECT stage FROM opportunities WHERE id=?",Fcc_ONE_INT($VR_ID));
+    IF $VR_R==NULL || Fcc_DBROWS($VR_R)!=1 ::
+        Fcc_DBROLLBACK($VR_DB); ret FALSE;
+    ::EIF
+    Opportunity $VR_D;
+    $VR_D.$VR_STAGE=Fcc_DBINT($VR_R,0,0);
+    Int $VR_OLD=$VR_D.$VR_STAGE;
+    IF !Fcc_COMPLETE_STAGE(REF $VR_D,$VR_TARGET) ::
+        Fcc_DBROLLBACK($VR_DB); ret FALSE;
+    ::EIF
+    Json $VR_P=Fcc_ONE_INT($VR_D.$VR_STAGE);
+    Fcc_JSONPUSH($VR_P,Fcc_JSONFROMINT($VR_D.$VR_PROBABILITY));
+    Fcc_JSONPUSH($VR_P,Fcc_JSONFROMINT($VR_ID));
+    Fcc_JSONPUSH($VR_P,Fcc_JSONFROMINT($VR_OLD));
+    IF Fcc_DBEXEC($VR_DB,"UPDATE opportunities SET stage=?,probability=? WHERE id=? AND stage=?",$VR_P)!=1 || !Fcc_AUDIT($VR_DB,"opportunity",$VR_ID,"stage-change") || !Fcc_DBCOMMIT($VR_DB) ::
+        Fcc_DBROLLBACK($VR_DB); ret FALSE;
+    ::EIF
+    ret TRUE;
+::EFcc
+
+Int Fcc_ADD_ACTIVITY(Database $VR_DB, Int $VR_CUSTOMER, Str $VR_TITLE, Int $VR_DUE) ::
+    IF $VR_CUSTOMER<=0 || $VR_DUE<=0 || !Fcc_TEXT_OK($VR_TITLE,120) || !Fcc_DBBEGIN($VR_DB) ::
+        ret 0;
+    ::EIF
+    Json $VR_P=Fcc_ONE_INT($VR_CUSTOMER);
+    Fcc_JSONPUSH($VR_P,Fcc_JSONFROMSTR(Fcc_TRIM($VR_TITLE)));
+    Fcc_JSONPUSH($VR_P,Fcc_JSONFROMINT($VR_DUE));
+    IF Fcc_DBEXEC($VR_DB,"INSERT INTO activities(customer_id,title,due) VALUES(?,?,?)",$VR_P)!=1 ::
+        Fcc_DBROLLBACK($VR_DB); ret 0;
+    ::EIF
+    Int $VR_ID=Fcc_LAST_ID($VR_DB);
+    IF $VR_ID<=0 || !Fcc_AUDIT($VR_DB,"activity",$VR_ID,"create") || !Fcc_DBCOMMIT($VR_DB) ::
+        Fcc_DBROLLBACK($VR_DB); ret 0;
+    ::EIF
+    ret $VR_ID;
+::EFcc
+
+Bool Fcc_FINISH_ACTIVITY(Database $VR_DB, Int $VR_ID) ::
+    IF !Fcc_DBBEGIN($VR_DB) ::
+        ret FALSE;
+    ::EIF
+    IF Fcc_DBEXEC($VR_DB,"UPDATE activities SET done=1 WHERE id=? AND done=0",Fcc_ONE_INT($VR_ID))!=1 || !Fcc_AUDIT($VR_DB,"activity",$VR_ID,"complete") || !Fcc_DBCOMMIT($VR_DB) ::
+        Fcc_DBROLLBACK($VR_DB); ret FALSE;
+    ::EIF
+    ret TRUE;
+::EFcc
+
+OpportunityNode Fcc_LOAD_DEALS(DbResult $VR_R) ::
+    OpportunityNode $VR_HEAD=NULL;
+    Int $VR_I;
+    FOR $VR_I=0;$VR_I<Fcc_DBROWS($VR_R);$VR_I++ ::
+        Opportunity $VR_D;
+        $VR_D.$VR_ID=Fcc_DBINT($VR_R,$VR_I,0);
+        $VR_D.$VR_CUSTOMER=Fcc_DBINT($VR_R,$VR_I,1);
+        $VR_D.$VR_TITLE=Fcc_DBTEXT($VR_R,$VR_I,2);
+        $VR_D.$VR_VALUE=Fcc_DBINT($VR_R,$VR_I,3);
+        $VR_D.$VR_STAGE=Fcc_DBINT($VR_R,$VR_I,4);
+        $VR_D.$VR_PROBABILITY=Fcc_DBINT($VR_R,$VR_I,5);
+        $VR_HEAD=Fcc_APPEND_OPPORTUNITY($VR_HEAD,$VR_D);
+    ::EFOR
+    ret $VR_HEAD;
+::EFcc
+
+ActivityNode Fcc_LOAD_ACTIVITIES(DbResult $VR_R) ::
+    ActivityNode $VR_HEAD=NULL;
+    Int $VR_I;
+    FOR $VR_I=0;$VR_I<Fcc_DBROWS($VR_R);$VR_I++ ::
+        $VR_HEAD=Fcc_ACTIVITY_PUSH($VR_HEAD,Fcc_DBINT($VR_R,$VR_I,0),Fcc_DBTEXT($VR_R,$VR_I,1),Fcc_DBINT($VR_R,$VR_I,2),Fcc_DBINT($VR_R,$VR_I,3)==1);
+    ::EFOR
+    ret $VR_HEAD;
+::EFcc
+
+Int Fcc_COUNT_ROWS(Database $VR_DB, Str $VR_QUERY) ::
+    DbResult $VR_R=Fcc_DBQUERY($VR_DB,$VR_QUERY,Fcc_JSONARRAY());
+    IF $VR_R==NULL ::
+        ret -1;
+    ::EIF
+    ret Fcc_DBINT($VR_R,0,0);
+::EFcc
+
+Str Fcc_CSV_SAFE(Str $VR_S) ::
+    Str $VR_T=Fcc_LTRIM($VR_S);
+    IF Fcc_STARTSWITH($VR_T,"=") || Fcc_STARTSWITH($VR_T,"+") || Fcc_STARTSWITH($VR_T,"-") || Fcc_STARTSWITH($VR_T,"@") ::
+        ret Fcc_STRCAT("'",$VR_S);
+    ::EIF
+    ret $VR_S;
+::EFcc
+
+Bool Fcc_EXPORT_CUSTOMERS(Database $VR_DB, Str $VR_PATH) ::
+    DbResult $VR_R=Fcc_DBQUERY($VR_DB,"SELECT id,name,company,email FROM customers ORDER BY id",Fcc_JSONARRAY());
+    IF $VR_R==NULL ::
+        ret FALSE;
+    ::EIF
+    Csv $VR_CSV=Fcc_CSVNEW(4);
+    Fcc_CSVSETHEADER($VR_CSV,0,"ID");
+    Fcc_CSVSETHEADER($VR_CSV,1,"Contact");
+    Fcc_CSVSETHEADER($VR_CSV,2,"Company");
+    Fcc_CSVSETHEADER($VR_CSV,3,"Email");
+    Int $VR_I,$VR_J;
+    FOR $VR_I=0;$VR_I<Fcc_DBROWS($VR_R);$VR_I++ ::
+        Fcc_CSVADDROW($VR_CSV);
+        FOR $VR_J=0;$VR_J<4;$VR_J++ ::
+            Fcc_CSVSETCELL($VR_CSV,$VR_I,$VR_J,Fcc_CSV_SAFE(Fcc_DBTEXT($VR_R,$VR_I,$VR_J)));
+        ::EFOR
+    ::EFOR
+    ret Fcc_CSVWRITE($VR_CSV,$VR_PATH,",");
+::EFcc
