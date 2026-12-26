@@ -19,6 +19,12 @@ Bool Fcc_SCHEMA(Database $VR_DB) ::
     IF Fcc_DBEXEC($VR_DB,"CREATE TABLE IF NOT EXISTS customers(id INTEGER PRIMARY KEY,name TEXT NOT NULL,company TEXT NOT NULL,email TEXT NOT NULL UNIQUE COLLATE NOCASE,created INTEGER NOT NULL)",Fcc_JSONARRAY())<0 ::
         ret FALSE;
     ::EIF
+    // Existing customers have no recorded CNPJ. Require it for new registrations.
+    DbResult $VR_COLUMNS=Fcc_DBQUERY($VR_DB,"SELECT name FROM pragma_table_info('customers') WHERE name='cnpj'",Fcc_JSONARRAY());
+    IF $VR_COLUMNS==NULL :: ret FALSE; ::EIF
+    IF Fcc_DBROWS($VR_COLUMNS)==0 ::
+        IF Fcc_DBEXEC($VR_DB,"ALTER TABLE customers ADD COLUMN cnpj TEXT CHECK(length(cnpj)=14 AND cnpj NOT GLOB '*[^0-9]*')",Fcc_JSONARRAY())<0 :: ret FALSE; ::EIF
+    ::EIF
     IF Fcc_DBEXEC($VR_DB,"CREATE TABLE IF NOT EXISTS opportunities(id INTEGER PRIMARY KEY,customer_id INTEGER NOT NULL REFERENCES customers(id),title TEXT NOT NULL,amount INTEGER NOT NULL CHECK(typeof(amount)='integer' AND amount BETWEEN 1 AND 1000000000),stage INTEGER NOT NULL CHECK(stage BETWEEN 0 AND 4),probability INTEGER NOT NULL CHECK(probability BETWEEN 0 AND 100),created INTEGER NOT NULL)",Fcc_JSONARRAY())<0 ::
         ret FALSE;
     ::EIF
@@ -63,7 +69,8 @@ Int Fcc_ADD_CUSTOMER(Database $VR_DB, Customer $VR_C) ::
     Fcc_JSONPUSH($VR_P,Fcc_JSONFROMSTR(Fcc_TRIM($VR_C.$VR_COMPANY)));
     Fcc_JSONPUSH($VR_P,Fcc_JSONFROMSTR(Fcc_TRIM($VR_C.$VR_EMAIL)));
     Fcc_JSONPUSH($VR_P,Fcc_JSONFROMINT(Fcc_NOW()));
-    IF Fcc_DBEXEC($VR_DB,"INSERT INTO customers(name,company,email,created) VALUES(?,?,?,?)",$VR_P)!=1 ::
+    Fcc_JSONPUSH($VR_P,Fcc_JSONFROMSTR($VR_C.$VR_CNPJ));
+    IF Fcc_DBEXEC($VR_DB,"INSERT INTO customers(name,company,email,created,cnpj) VALUES(?,?,?,?,?)",$VR_P)!=1 ::
         Fcc_DBROLLBACK($VR_DB);
         ret 0;
     ::EIF
@@ -191,19 +198,20 @@ Str Fcc_CSV_SAFE(Str $VR_S) ::
 ::EFcc
 
 Bool Fcc_EXPORT_CUSTOMERS(Database $VR_DB, Str $VR_PATH) ::
-    DbResult $VR_R=Fcc_DBQUERY($VR_DB,"SELECT id,name,company,email FROM customers ORDER BY id",Fcc_JSONARRAY());
+    DbResult $VR_R=Fcc_DBQUERY($VR_DB,"SELECT id,name,company,email,COALESCE(cnpj,'') FROM customers ORDER BY id",Fcc_JSONARRAY());
     IF $VR_R==NULL ::
         ret FALSE;
     ::EIF
-    Csv $VR_CSV=Fcc_CSVNEW(4);
+    Csv $VR_CSV=Fcc_CSVNEW(5);
     Fcc_CSVSETHEADER($VR_CSV,0,"ID");
     Fcc_CSVSETHEADER($VR_CSV,1,"Contact");
     Fcc_CSVSETHEADER($VR_CSV,2,"Company");
     Fcc_CSVSETHEADER($VR_CSV,3,"Email");
+    Fcc_CSVSETHEADER($VR_CSV,4,"CNPJ");
     Int $VR_I,$VR_J;
     FOR $VR_I=0;$VR_I<Fcc_DBROWS($VR_R);$VR_I++ ::
         Fcc_CSVADDROW($VR_CSV);
-        FOR $VR_J=0;$VR_J<4;$VR_J++ ::
+        FOR $VR_J=0;$VR_J<5;$VR_J++ ::
             Fcc_CSVSETCELL($VR_CSV,$VR_I,$VR_J,Fcc_CSV_SAFE(Fcc_DBTEXT($VR_R,$VR_I,$VR_J)));
         ::EFOR
     ::EFOR

@@ -1,3 +1,3 @@
-ID,Contact,Company,Email
-1,Alice O'Connor,Northwind,alice@example.org
-2,Robert'); DROP TABLE customers; --,Northwind,sql@example.org
+ID,Contact,Company,Email,CNPJ
+1,Alice O'Connor,Northwind,alice@example.org,00123456000190
+2,Robert'); DROP TABLE customers; --,Northwind,sql@example.org,00123456000190

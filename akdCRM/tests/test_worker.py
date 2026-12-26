@@ -17,9 +17,9 @@ with tempfile.TemporaryDirectory(prefix="akdcrm-test-") as directory:
         checks.append(case)
         print("PASS | "+case)
     call("init");check("fresh dashboard",call("dashboard").split("\t")[:2]==["0","0"])
-    call("add-customer","O'Connor","Northwind","alice@example.org")
+    call("add-customer","O'Connor","Northwind","alice@example.org", "00123456000190")
     check("customer persisted across worker invocations","O'Connor" in call("customers"))
-    call("add-customer","Duplicate","Northwind","ALICE@example.org",fail=True)
+    call("add-customer","Duplicate","Northwind","ALICE@example.org", "00123456000190",fail=True)
     check("duplicate rejection preserved one row",len(call("customers").splitlines())==1)
     call("add-deal",1,"Website",250000)
     call("move",1,3,fail=True);check("invalid transition rejected",call("deals").split("\t")[4]=="0")
@@ -52,9 +52,9 @@ with tempfile.TemporaryDirectory(prefix="akdcrm-test-") as directory:
 
     before = snapshot()
     for label, args in [
-        ("blank name", ("add-customer", " ", "Co", "a@example.org")),
-        ("oversized company", ("add-customer", "Ana", "x"*101, "a@example.org")),
-        ("invalid email", ("add-customer", "Ana", "Co", "a@local")),
+        ("blank name", ("add-customer", " ", "Co", "a@example.org", "00123456000190")),
+        ("oversized company", ("add-customer", "Ana", "x"*101, "a@example.org", "00123456000190")),
+        ("invalid email", ("add-customer", "Ana", "Co", "a@local", "00123456000190")),
         ("unknown deal customer", ("add-deal", 999, "Quote", 1)),
         ("zero amount", ("add-deal", 1, "Quote", 0)),
         ("amount above limit", ("add-deal", 1, "Quote", 1000000001)),
@@ -84,12 +84,12 @@ with tempfile.TemporaryDirectory(prefix="akdcrm-test-") as directory:
     check("loss from proposal", call("dashboard").split("\t")[3] == "25.0%")
     call("add-activity", 1, "Future", 4102444800)
     check("future and completed activities excluded", call("dashboard").split("\t")[4] == "0")
-    call("add-customer", 'João, "J"', "+Empresa", "joao@example.org")
+    call("add-customer", 'João, "J"', "+Empresa", "joao@example.org", "00123456000190")
     call("export", dest)
     with dest.open(encoding="utf-8", newline="") as stream:
         records = list(csv.reader(stream))
     check("CSV quoting and formula protection", len(records) == 3 and
-          records[-1][1:] == ['João, "J"', "'+Empresa", "joao@example.org"])
+          records[-1][1:] == ['João, "J"', "'+Empresa", "joao@example.org", "00123456000190"])
 
     # Force the second write of a transaction to fail after updating the deal.
     call("add-deal", 1, "Atomic", 500)

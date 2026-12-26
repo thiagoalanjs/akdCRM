@@ -39,11 +39,11 @@ The demo creates an isolated, fictitious database on each launch. Use `./run.sh`
 
 | Verification | Result |
 | --- | --- |
-| AKQUALY native suite | 100/100 |
-| Native suite with GC stress | 100/100 |
+| AKQUALY native suite | 103/103 |
+| Native suite with GC stress | 103/103 |
 | Deliberately failing control | Rejected; expected exit 1 |
 | Worker-level integration | 40/40 |
-| Registration fields and exact messages | 70/70 |
+| Registration fields and exact messages | 80/80 |
 | Headless GTK presentation regression | 6 groups passed |
 | Live HTTPS company lookup | Passed with a public test identifier |
 | Full graphical interaction tests | Pending |

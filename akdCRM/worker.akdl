@@ -44,6 +44,8 @@ Str Fcc_CUSTOMER_ERROR(Database $VR_DB, Customer $VR_C) ::
     DbResult $VR_R=Fcc_DBQUERY($VR_DB,"SELECT id FROM customers WHERE email=?",$VR_P);
     IF $VR_R==NULL :: ret "Cannot check customer records."; ::EIF
     IF Fcc_DBROWS($VR_R)>0 :: ret "Email: Already registered."; ::EIF
+    IF Fcc_TRIM($VR_C.$VR_CNPJ)=="" :: ret "CNPJ: Required."; ::EIF
+    IF !Fcc_CNPJ_FORMAT($VR_C.$VR_CNPJ) :: ret "CNPJ: Enter exactly 14 digits."; ::EIF
     ret "";
 ::EFcc
 
@@ -113,7 +115,7 @@ Int Fcc_RUN(Database $VR_DB, Str $VR_CMD) ::
         Psh >> "OK: database ready." \L; ret 0;
     ::EIF
     IF $VR_CMD=="customers" && $VR_N==1 ::
-        ret Fcc_PRINT_ROWS(Fcc_DBQUERY($VR_DB,"SELECT id,name,company,email FROM customers ORDER BY name,id",Fcc_JSONARRAY()));
+        ret Fcc_PRINT_ROWS(Fcc_DBQUERY($VR_DB,"SELECT id,name,company,email,COALESCE(cnpj,'-') FROM customers ORDER BY name,id",Fcc_JSONARRAY()));
     ::EIF
     IF $VR_CMD=="deals" && $VR_N==1 ::
         ret Fcc_PRINT_ROWS(Fcc_DBQUERY($VR_DB,"SELECT o.id,c.name,o.title,o.amount,o.stage,o.probability FROM opportunities o JOIN customers c ON c.id=o.customer_id ORDER BY o.stage,o.id",Fcc_JSONARRAY()));
@@ -149,11 +151,13 @@ Int Fcc_RUN(Database $VR_DB, Str $VR_CMD) ::
     IF $VR_CMD=="dashboard" && $VR_N==1 ::
         ret Fcc_DASHBOARD($VR_DB);
     ::EIF
-    IF $VR_CMD=="add-customer" && $VR_N==4 ::
+    IF $VR_CMD=="add-customer" && ($VR_N==4 || $VR_N==5) ::
         Customer $VR_C;
         $VR_C.$VR_NAME=Fcc_ARG(1);
         $VR_C.$VR_COMPANY=Fcc_ARG(2);
         $VR_C.$VR_EMAIL=Fcc_ARG(3);
+        $VR_C.$VR_CNPJ="";
+        IF $VR_N==5 :: $VR_C.$VR_CNPJ=Fcc_ARG(4); ::EIF
         Str $VR_MSG=Fcc_CUSTOMER_ERROR($VR_DB,$VR_C);
         IF $VR_MSG!="" :: ret Fcc_ERROR($VR_MSG); ::EIF
         Int $VR_ID=Fcc_ADD_CUSTOMER($VR_DB,$VR_C);
@@ -195,8 +199,9 @@ Int Fcc_RUN(Database $VR_DB, Str $VR_CMD) ::
         ret Fcc_ERROR("Activity missing or already completed.");
     ::EIF
     IF $VR_CMD=="lookup" && $VR_N==2 ::
-        IF !Fcc_CNPJ_FORMAT(Fcc_UPPER(Fcc_ARG(1))) :: ret Fcc_ERROR("CNPJ: Enter 12 letters or digits and 2 final digits."); ::EIF
-        Str $VR_NAME=Fcc_LOOKUP_COMPANY(Fcc_UPPER(Fcc_ARG(1)));
+        IF Fcc_ARG(1)=="" :: ret Fcc_ERROR("CNPJ: Required."); ::EIF
+        IF !Fcc_CNPJ_FORMAT(Fcc_ARG(1)) :: ret Fcc_ERROR("CNPJ: Enter exactly 14 digits."); ::EIF
+        Str $VR_NAME=Fcc_LOOKUP_COMPANY(Fcc_ARG(1));
         IF $VR_NAME!="" ::
             Psh >> $VR_NAME \L; ret 0;
         ::EIF

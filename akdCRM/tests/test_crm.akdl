@@ -14,6 +14,7 @@ IMPORT "../src/integrations.akdl";
 
 Customer Fcc_TEST_CUSTOMER(Str $VR_EMAIL) ::
     Customer $VR_C;
+    $VR_C.$VR_CNPJ="00123456000190";
     $VR_C.$VR_NAME="Alice O'Connor";
     $VR_C.$VR_COMPANY="Northwind";
     $VR_C.$VR_EMAIL=$VR_EMAIL;
@@ -190,6 +191,9 @@ Int Fcc_MAIN() ::
     Fcc_CHECK($VR_Q,"DOMAIN12 control characters",Fcc_ASSERTFALSE(Fcc_TEXT_OK("hello\tworld",100)),"");
     Fcc_CHECK($VR_Q,"DOMAIN13 empty text",Fcc_ASSERTFALSE(Fcc_TEXT_OK("   ",100)),"");
     Fcc_CHECK($VR_Q,"DOMAIN14 CNPJ format",Fcc_ASSERTTRUE(Fcc_CNPJ_FORMAT("19131243000197")),"");
+    Fcc_CHECK($VR_Q,"CNPJ letters rejected",!Fcc_CNPJ_FORMAT("A9131243000197"),"");
+    Fcc_CHECK($VR_Q,"CNPJ missing rejected",!Fcc_CNPJ_FORMAT(""),"");
+    Fcc_CHECK($VR_Q,"CNPJ overflow rejected",!Fcc_CNPJ_FORMAT("191312430001970"),"");
     Fcc_CHECK($VR_Q,"DOMAIN15 URL injection rejected",Fcc_ASSERTFALSE(Fcc_CNPJ_FORMAT("../../../")),"");
     Fcc_CHECK($VR_Q,"DOMAIN16 JSON response accepted",Fcc_ASSERTEQUALSTR(Fcc_COMPANY_NAME(Fcc_JSONPARSE("{\"cnpj\":\"19131243000197\",\"razao_social\":\"Example company\"}"),"19131243000197"),"Example company"),"");
     Fcc_CHECK($VR_Q,"DOMAIN17 JSON mismatch rejected",Fcc_ASSERTEQUALSTR(Fcc_COMPANY_NAME(Fcc_JSONPARSE("{\"cnpj\":\"00000000000000\",\"razao_social\":\"Wrong\"}"),"19131243000197"),""),"");

@@ -47,6 +47,32 @@ button:disabled {background:#e1e7ee;color:#65788b;}
 
 """
 
+def cnpj_digits(text):
+    return re.sub("[^0-9]", "", text)[:14]
+
+
+def format_cnpj(text):
+    separators = {2: ".", 5: ".", 8: "/", 12: "-"}
+    return "".join(separators.get(i, "") + digit for i, digit in enumerate(cnpj_digits(text)))
+
+
+def mask_cnpj(entry, _param):
+    raw = entry.get_text()
+    formatted = format_cnpj(raw)
+    if raw == formatted:
+        return
+    # GTK finishes moving the caret after notifying the text change.
+    position = entry.get_position()
+    if position >= len(raw) - 1:
+        position = len(raw)
+    cursor = len(format_cnpj(raw[:position]))
+    entry.set_text(formatted)
+    def restore_cursor():
+        if entry.get_text() == formatted:
+            entry.set_position(cursor)
+    GLib.idle_add(restore_cursor)
+
+
 def local_timestamp(value):
     if not value.strip():
         raise ValueError("Due date: Required.")
@@ -130,7 +156,7 @@ class CRM(Gtk.Window):
         self.deals={}
         self.activity_states={}
 
-        self.make_table("Customers", ["ID","Contact","Company","Email"],
+        self.make_table("Customers", ["ID","Contact","Company","Email","CNPJ"],
                         [("New customer",self.new_customer),("Export CSV",self.export_customers)])
         self.make_table("Pipeline", ["ID","Customer","Opportunity","Value","Stage","Probability"],
                         [("New opportunity",self.new_deal),("Advance stage",self.advance),
@@ -245,7 +271,7 @@ class CRM(Gtk.Window):
         dashboard,customers,deals,activities,audit,metrics=output
         for w,v in zip(self.metrics,dashboard.split("\t")):w.set_text(v)
         self.customers=rows(customers);self.deals={}
-        self.fill("Customers",self.customers)
+        self.fill("Customers",[row[:4] + [format_cnpj(row[4]) or "—"] for row in self.customers])
         items=[]
         for a in rows(deals):
             self.deals[a[0]]=int(a[4])
@@ -301,7 +327,7 @@ class CRM(Gtk.Window):
         widgets=[]
         errors={}
         for name,choices in fields:
-            box.pack_start(label(name),False,False,0)
+            box.pack_start(label(name + " *"),False,False,0)
             if choices is None:
                 w=Gtk.Entry()
             else:
@@ -313,18 +339,31 @@ class CRM(Gtk.Window):
             errors[key] = (w, label("", "error"))
             box.pack_start(errors[key][1],False,False,0)
         if lookup:
-            box.pack_start(label("Optional company lookup by CNPJ (BrasilAPI)","muted"),False,False,0)
-            cnpj=Gtk.Entry();cnpj.set_placeholder_text("14 characters, without punctuation")
+            box.pack_start(label("CNPJ *","muted"),False,False,0)
+            cnpj = Gtk.Entry()
+            cnpj.set_placeholder_text("00.000.000/0000-00")
+            cnpj.set_input_purpose(Gtk.InputPurpose.DIGITS)
+            cnpj.connect("notify::text", mask_cnpj)
             box.pack_start(cnpj,False,False,0)
-            lookup_status=label("Lookup does not save customer information.","muted")
+            widgets.append(cnpj)
+            errors["CNPJ"] = (cnpj, label("", "error"))
+            box.pack_start(errors["CNPJ"][1],False,False,0)
+            lookup_status=label("Optional company lookup via BrasilAPI.","muted")
             box.pack_start(lookup_status,False,False,0)
+            def reset_lookup(*_):
+                lookup_status.set_text("Optional company lookup via BrasilAPI.")
+                errors["CNPJ"][1].set_text("")
+            cnpj.connect("changed", reset_lookup)
             def search(*_):
+                errors["CNPJ"][1].set_text("")
                 lookup_status.set_text("Consulting public registry…")
                 def complete(name):
-                    if d.get_visible():widgets[1].set_text(name);lookup_status.set_text("Review the returned company name.")
-                value=cnpj.get_text()
+                    if d.get_visible() and cnpj_digits(cnpj.get_text()) == value:
+                        widgets[1].set_text(name)
+                        lookup_status.set_text("Review the returned company name.")
+                value=cnpj_digits(cnpj.get_text())
                 def lookup_failed(message):
-                    if d.get_visible():
+                    if d.get_visible() and cnpj_digits(cnpj.get_text()) == value:
                         lookup_status.set_text(message.removeprefix("ERROR: CNPJ: "))
                         cnpj.grab_focus()
                 self.async_do(lambda:run_worker("lookup",value),complete,lookup_failed)
@@ -352,6 +391,8 @@ class CRM(Gtk.Window):
             for _, output in errors.values():
                 output.set_text("")
             values = [w.get_text() if isinstance(w,Gtk.Entry) else w.get_active_id() or "" for w in widgets]
+            if lookup:
+                values[3] = cnpj_digits(values[3])
             d.set_sensitive(False)
             d.set_deletable(False)
             status.set_text("Processing…")

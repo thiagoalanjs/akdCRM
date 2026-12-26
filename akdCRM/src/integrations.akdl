@@ -4,10 +4,6 @@ CALL_LIB AKSTR;
 CALL_LIB AKREGEX;
 IMPORT "domain.akdl";
 
-Bool Fcc_CNPJ_FORMAT(Str $VR_CNPJ) ::
-    ret Fcc_REGEXMATCH("[0-9A-Z]{12}[0-9]{2}",$VR_CNPJ);
-::EFcc
-
 Str Fcc_COMPANY_NAME(Json $VR_J, Str $VR_CNPJ) ::
     IF $VR_J==NULL || Fcc_JSONTYPE($VR_J)!="object" ::
         ret "";

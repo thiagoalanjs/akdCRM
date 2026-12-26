@@ -29,6 +29,7 @@ The default database is created at `data/crm.sqlite`; the demo creates a fresh d
 - Sales opportunities: lead → qualified → proposal → won, or lost.
 - Pipeline counts, weighted revenue forecasting in integer cents, conversion rate and stage statistics; an activity queue and overdue count.
 - Activity creation and completion; recent audit events with SHA-256 content fingerprints.
+- New customers require a numeric CNPJ. The worker accepts `add-customer NAME COMPANY EMAIL CNPJ` with 14 unformatted digits. GTK applies the mask automatically.
 - Optional on-demand public company name lookup using [BrasilAPI](https://brasilapi.com.br/docs). A lookup does not save or overwrite local records. TLS verification remains enabled; responses must match the requested identifier.
 - Customer CSV export with basic spreadsheet-formula neutralization.
 - Native desktop dashboard, search, tables, forms and selection controls.
@@ -74,9 +75,9 @@ evidence/               actual test output (normal, GC stress and negative contr
 ## Verification
 
 - Rebuilt the akdLang compiler from official main commit `66c0cb3b86509ee7e8ad88dd6bad40f380e347aa` (39 required source files matched the Git blob hashes). It reports SE 1.0.0-alpha.2, x86_64 Linux.
-- AKQUALY: 100/100 passed in normal and GC-stress execution; a deliberate failing test produces 100/101 and exit code 1.
+- AKQUALY: 103/103 passed in normal and GC-stress execution; a deliberate failing test produces 103/104 and exit code 1.
 - Process-level functional tests: 40/40 passed, including the complete pipeline lifecycle and closed-stage rejection.
-- Registration fields: 70/70 checks passed, including exact validation feedback. Email checks cover syntax and duplicates only. No SMTP configuration is needed.
+- Registration fields: 80/80 checks passed, including exact validation feedback. Email checks cover syntax and duplicates only. No SMTP configuration is needed.
 - Live BrasilAPI HTTPS lookup of the documented public example CNPJ returned OPEN KNOWLEDGE BRASIL, exit 0.
 - GTK bridge syntax, installed PyGObject/GTK3 import, CSS parsing and six headless presentation regression groups checked. GTK3 registration dialogs, model filters and refresh passed with a local display. The GUI has **not** undergone visual or end-to-end click validation. No screenshot is fabricated.
 

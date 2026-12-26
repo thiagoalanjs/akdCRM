@@ -1,6 +1,7 @@
 IMPORT "../src/domain.akdl";
 Int Fcc_MAIN() ::
     Customer $VR_C;
+    $VR_C.$VR_CNPJ="00123456000190";
     $VR_C.$VR_NAME="Alice";
     $VR_C.$VR_COMPANY="North";
     $VR_C.$VR_EMAIL="alice@example.com";

@@ -14,6 +14,7 @@ STRUCT Customer ::
     Str $VR_NAME;
     Str $VR_COMPANY;
     Str $VR_EMAIL;
+    Str $VR_CNPJ;
 ::ESTRUCT
 
 STRUCT Opportunity ::
@@ -50,8 +51,12 @@ Bool Fcc_EMAIL_OK(Str $VR_EMAIL) ::
         Fcc_REGEXMATCH("[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+([.][A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?[.])+[A-Za-z]{2,63}",$VR_EMAIL);
 ::EFcc
 
+Bool Fcc_CNPJ_FORMAT(Str $VR_CNPJ) ::
+    ret Fcc_REGEXMATCH("[0-9]{14}",$VR_CNPJ);
+::EFcc
+
 Bool Fcc_CUSTOMER_OK(Customer $VR_C) ::
-    ret Fcc_TEXT_OK($VR_C.$VR_NAME,100) && Fcc_TEXT_OK($VR_C.$VR_COMPANY,100) && Fcc_EMAIL_OK($VR_C.$VR_EMAIL);
+    ret Fcc_TEXT_OK($VR_C.$VR_NAME,100) && Fcc_TEXT_OK($VR_C.$VR_COMPANY,100) && Fcc_EMAIL_OK($VR_C.$VR_EMAIL) && Fcc_CNPJ_FORMAT($VR_C.$VR_CNPJ);
 ::EFcc
 
 Bool Fcc_OPPORTUNITY_OK(Opportunity $VR_D) ::
