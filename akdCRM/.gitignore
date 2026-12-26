@@ -3,3 +3,11 @@ akdcrm-tests
 data/
 __pycache__/
 *.pyc
+
+# Local databases and exported customer records
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.csv
+!evidence/**/customers-test.csv

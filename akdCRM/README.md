@@ -21,7 +21,7 @@ For a populated **fictitious**, isolated demo:
 ./demo.sh
 ```
 
-The default database is created at `data/crm.sqlite`; the demo creates a fresh database under `data/demo.*` and does not modify the default database. No real customer data is shipped. Set `AKDLANGC=/absolute/path/akdlangc` to select an alternate compiler.
+The default database is created at `data/crm.sqlite`; the demo creates a fresh database under `data/demo.*` and does not modify the default database. No real customer data should be committed or shipped. Set `AKDLANGC=/absolute/path/akdlangc` to select an alternate compiler.
 
 ## Features
 
@@ -64,6 +64,7 @@ src/integrations.akdl   external company lookup and response validation
 native/ui.py            GTK3 presentation bridge only
 tests/test_crm.akdl     AKQUALY native suite
 tests/test_worker.py    process-level integration checks
+tests/test_ui_policy.py headless presentation regression checks
 build.sh / run.sh       build and launch
 test.sh / demo.sh       validation and isolated demonstration
 docs/                   architecture, limitations and verification
@@ -74,11 +75,11 @@ evidence/               actual test output (normal, GC stress and negative contr
 
 - Rebuilt the akdLang compiler from official main commit `66c0cb3b86509ee7e8ad88dd6bad40f380e347aa` (39 required source files matched the Git blob hashes). It reports SE 1.0.0-alpha.2, x86_64 Linux.
 - AKQUALY: 47/47 passed in normal and GC-stress execution; a deliberate failing test produces 47/48 and exit code 1.
-- Process-level functional tests: 12/12 passed.
+- Process-level functional tests: 18/18 passed, including the complete pipeline lifecycle and closed-stage rejection.
 - Live BrasilAPI HTTPS lookup of the documented public example CNPJ returned OPEN KNOWLEDGE BRASIL, exit 0.
-- GTK bridge syntax and installed PyGObject/GTK3 import checked. The test environment has no working graphical display; the GUI itself has **not** undergone visual or end-to-end click validation. No screenshot is fabricated.
+- GTK bridge syntax, installed PyGObject/GTK3 import, CSS parsing and five headless presentation regression groups checked. The test environment has no working graphical display; the GUI itself has **not** undergone visual or end-to-end click validation. No screenshot is fabricated.
 
-Run `python3 tests/test_worker.py` after compilation for the process tests. See [quality evidence](docs/QA.md).
+The full `./test.sh` also runs process-level tests and headless presentation checks. See [quality evidence](docs/QA.md) and [interface correction](docs/UI-PATCH.md).
 
 ## Limitations
 

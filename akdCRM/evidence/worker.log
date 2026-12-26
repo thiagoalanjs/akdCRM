@@ -10,4 +10,10 @@ PASS | activity done
 PASS | duplicate completion blocked
 PASS | CSV exported
 PASS | invalid external lookup refused
-12/12 worker checks passed
+PASS | Qualified to Proposal
+PASS | Proposal to Won
+PASS | Won cannot become Lost
+PASS | Open opportunity becomes Lost
+PASS | Lost cannot be reopened
+PASS | Won and Lost excluded from open forecast
+18/18 worker checks passed
