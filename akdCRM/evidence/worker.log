@@ -16,4 +16,26 @@ PASS | Won cannot become Lost
 PASS | Open opportunity becomes Lost
 PASS | Lost cannot be reopened
 PASS | Won and Lost excluded from open forecast
-18/18 worker checks passed
+PASS | blank name rejected without writes
+PASS | oversized company rejected without writes
+PASS | invalid email rejected without writes
+PASS | unknown deal customer rejected without writes
+PASS | zero amount rejected without writes
+PASS | amount above limit rejected without writes
+PASS | decimal cents rejected without writes
+PASS | oversized title rejected without writes
+PASS | unknown deal rejected without writes
+PASS | missing activity rejected without writes
+PASS | unknown activity customer rejected without writes
+PASS | zero due date rejected without writes
+PASS | blank activity rejected without writes
+PASS | stage 1 to 0 rejected without writes
+PASS | stage 1 to 1 rejected without writes
+PASS | stage 1 to 3 rejected without writes
+PASS | stage 1 to 5 rejected without writes
+PASS | loss from qualified
+PASS | loss from proposal
+PASS | future and completed activities excluded
+PASS | CSV quoting and formula protection
+PASS | audit failure rolls back stage change
+40/40 worker checks passed

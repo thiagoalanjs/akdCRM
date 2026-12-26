@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="akdCRM functional and security" tests="48" failures="1" errors="0" skipped="0" time="0.002599858">
-<testcase classname="akdCRM functional and security" name="DOMAIN01 STRUCT copy" time="0.000000711"></testcase>
-<testcase classname="akdCRM functional and security" name="DOMAIN02 LIVE shared identity" time="0.000000370"></testcase>
-<testcase classname="akdCRM functional and security" name="DOMAIN03 LIVE isolation" time="0.000000210"></testcase>
-<testcase classname="akdCRM functional and security" name="DOMAIN04 NULL list sentinel" time="0.000001172"></testcase>
-<testcase classname="akdCRM functional and security" name="DOMAIN05 weighted pipeline" time="0.000001372"></testcase>
-<testcase classname="akdCRM functional and security" name="DOMAIN06 REF transition" time="0.000000310"></testcase>
-<testcase classname="akdCRM functional and security" name="DOMAIN07 cyclic GC and live list" time="0.000057086"></testcase>
-<testcase classname="akdCRM functional and security" name="DOMAIN08 statistical vector" time="0.000000771"></testcase>
+<testsuite name="akdCRM functional and security" tests="101" failures="1" errors="0" skipped="0" time="0.005977146">
+<testcase classname="akdCRM functional and security" name="DOMAIN01 STRUCT copy" time="0.000002584"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN02 LIVE shared identity" time="0.000000902"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN03 LIVE isolation" time="0.000000471"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN04 NULL list sentinel" time="0.000001724"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN05 weighted pipeline" time="0.000002946"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN06 REF transition" time="0.000000951"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN07 cyclic GC and live list" time="0.000241864"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN08 statistical vector" time="0.000002454"></testcase>
 <testcase classname="akdCRM functional and security" name="DOMAIN09 conversion" time="0.000000000"></testcase>
 <testcase classname="akdCRM functional and security" name="DOMAIN10 empty conversion" time="0.000000000"></testcase>
 <testcase classname="akdCRM functional and security" name="DOMAIN11 invalid email" time="0.000000000"></testcase>
@@ -18,10 +18,63 @@
 <testcase classname="akdCRM functional and security" name="DOMAIN16 JSON response accepted" time="0.000000000"></testcase>
 <testcase classname="akdCRM functional and security" name="DOMAIN17 JSON mismatch rejected" time="0.000000000"></testcase>
 <testcase classname="akdCRM functional and security" name="DOMAIN18 JSON type rejected" time="0.000000000"></testcase>
-<testcase classname="akdCRM functional and security" name="DOMAIN19 audit hashing" time="0.001900923"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN19 audit hashing" time="0.003755137"></testcase>
 <testcase classname="akdCRM functional and security" name="DOMAIN20 CSV formula neutralization" time="0.000000000"></testcase>
 <testcase classname="akdCRM functional and security" name="DOMAIN21 date round-trip" time="0.000000000"></testcase>
-<testcase classname="akdCRM functional and security" name="DB00 rollback with prerequisite" time="0.000636933"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN22 maximum amount" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN23 large weighted amount" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN24 above maximum" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN25 rollback preserves probability" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN26 truncate fractional cents per deal" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN27 due now" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN28 past due" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN29 CSV leading whitespace" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DOMAIN30 CSV plain text" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 0 to 0" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 0 to 1" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 0 to 2" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 0 to 3" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 0 to 4" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 1 to 0" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 1 to 1" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 1 to 2" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 1 to 3" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 1 to 4" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 2 to 0" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 2 to 1" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 2 to 2" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 2 to 3" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 2 to 4" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 3 to 0" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 3 to 1" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 3 to 2" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 3 to 3" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 3 to 4" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 4 to 0" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 4 to 1" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 4 to 2" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 4 to 3" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="MOVE 4 to 4" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="EMAIL plus tag" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="EMAIL apostrophe" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="EMAIL uppercase" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="EMAIL no domain" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="EMAIL no user" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="EMAIL double at" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="EMAIL space" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="EMAIL leading dot" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="EMAIL trailing dot" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="EMAIL double dot" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="EMAIL empty label" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="EMAIL leading hyphen" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="EMAIL trailing hyphen" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="EMAIL numeric suffix" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="EMAIL underscore in domain" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="EMAIL local maximum" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="EMAIL local overflow" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="EMAIL label maximum" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="EMAIL label overflow" time="0.000000000"></testcase>
+<testcase classname="akdCRM functional and security" name="DB00 rollback with prerequisite" time="0.001968113"></testcase>
 <testcase classname="akdCRM functional and security" name="DB01 connects" time="0.000000000"></testcase>
 <testcase classname="akdCRM functional and security" name="DB02 schema" time="0.000000000"></testcase>
 <testcase classname="akdCRM functional and security" name="DB03 idempotent schema" time="0.000000000"></testcase>

@@ -74,10 +74,11 @@ evidence/               actual test output (normal, GC stress and negative contr
 ## Verification
 
 - Rebuilt the akdLang compiler from official main commit `66c0cb3b86509ee7e8ad88dd6bad40f380e347aa` (39 required source files matched the Git blob hashes). It reports SE 1.0.0-alpha.2, x86_64 Linux.
-- AKQUALY: 47/47 passed in normal and GC-stress execution; a deliberate failing test produces 47/48 and exit code 1.
-- Process-level functional tests: 18/18 passed, including the complete pipeline lifecycle and closed-stage rejection.
+- AKQUALY: 100/100 passed in normal and GC-stress execution; a deliberate failing test produces 100/101 and exit code 1.
+- Process-level functional tests: 40/40 passed, including the complete pipeline lifecycle and closed-stage rejection.
+- Registration fields: 70/70 checks passed, including exact validation feedback. Email checks cover syntax and duplicates only. No SMTP configuration is needed.
 - Live BrasilAPI HTTPS lookup of the documented public example CNPJ returned OPEN KNOWLEDGE BRASIL, exit 0.
-- GTK bridge syntax, installed PyGObject/GTK3 import, CSS parsing and five headless presentation regression groups checked. The test environment has no working graphical display; the GUI itself has **not** undergone visual or end-to-end click validation. No screenshot is fabricated.
+- GTK bridge syntax, installed PyGObject/GTK3 import, CSS parsing and six headless presentation regression groups checked. GTK3 registration dialogs, model filters and refresh passed with a local display. The GUI has **not** undergone visual or end-to-end click validation. No screenshot is fabricated.
 
 The full `./test.sh` also runs process-level tests and headless presentation checks. See [quality evidence](docs/QA.md) and [interface correction](docs/UI-PATCH.md).
 

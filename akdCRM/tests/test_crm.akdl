@@ -197,6 +197,61 @@ Int Fcc_MAIN() ::
     Fcc_TEST($VR_Q,"DOMAIN19 audit hashing",Fcc_TEST_HASH);
     Fcc_CHECK($VR_Q,"DOMAIN20 CSV formula neutralization",Fcc_ASSERTEQUALSTR(Fcc_CSV_SAFE("=1+1"),"'=1+1"),"");
     Fcc_CHECK($VR_Q,"DOMAIN21 date round-trip",Fcc_ASSERTEQUALSTR(Fcc_TIMEISO(Fcc_DATEUTC(2026,12,25,12,0,0)),"2026-12-25T12:00:00Z"),"");
+    Opportunity $VR_DEAL;
+    $VR_DEAL.$VR_CUSTOMER=1;
+    $VR_DEAL.$VR_TITLE="Contract";
+    $VR_DEAL.$VR_VALUE=1000000000;
+    $VR_DEAL.$VR_STAGE=2;
+    $VR_DEAL.$VR_PROBABILITY=70;
+    Fcc_CHECK($VR_Q,"DOMAIN22 maximum amount",Fcc_OPPORTUNITY_OK($VR_DEAL),"");
+    OpportunityNode $VR_LIST=NULL;
+    $VR_LIST=Fcc_APPEND_OPPORTUNITY($VR_LIST,$VR_DEAL);
+    Fcc_CHECK($VR_Q,"DOMAIN23 large weighted amount",Fcc_ASSERTEQUALINT(Fcc_FORECAST($VR_LIST),700000000),"");
+    $VR_DEAL.$VR_VALUE=1000000001;
+    Fcc_CHECK($VR_Q,"DOMAIN24 above maximum",Fcc_ASSERTFALSE(Fcc_OPPORTUNITY_OK($VR_DEAL)),"");
+    $VR_DEAL.$VR_VALUE=1;
+    Fcc_CHECK($VR_Q,"DOMAIN25 rollback preserves probability",!Fcc_COMPLETE_STAGE(REF $VR_DEAL,1) && $VR_DEAL.$VR_STAGE==2 && $VR_DEAL.$VR_PROBABILITY==70,"");
+    $VR_LIST=NULL;
+    $VR_LIST=Fcc_APPEND_OPPORTUNITY($VR_LIST,$VR_DEAL);
+    $VR_LIST=Fcc_APPEND_OPPORTUNITY($VR_LIST,$VR_DEAL);
+    Fcc_CHECK($VR_Q,"DOMAIN26 truncate fractional cents per deal",Fcc_ASSERTEQUALINT(Fcc_FORECAST($VR_LIST),0),"");
+    ActivityNode $VR_TASKS=NULL;
+    $VR_TASKS=Fcc_ACTIVITY_PUSH($VR_TASKS,1,"Call",100,FALSE);
+    Fcc_CHECK($VR_Q,"DOMAIN27 due now",Fcc_ASSERTEQUALINT(Fcc_OVERDUE($VR_TASKS,100),0),"");
+    Fcc_CHECK($VR_Q,"DOMAIN28 past due",Fcc_ASSERTEQUALINT(Fcc_OVERDUE($VR_TASKS,101),1),"");
+    Fcc_CHECK($VR_Q,"DOMAIN29 CSV leading whitespace",Fcc_ASSERTEQUALSTR(Fcc_CSV_SAFE("  @test"),"'  @test"),"");
+    Fcc_CHECK($VR_Q,"DOMAIN30 CSV plain text",Fcc_ASSERTEQUALSTR(Fcc_CSV_SAFE("A+B"),"A+B"),"");
+    Int $VR_FROM=0;
+    WHILE $VR_FROM<=4 ::
+        Int $VR_TO=0;
+        WHILE $VR_TO<=4 ::
+            Bool $VR_ALLOWED=($VR_FROM==0 && ($VR_TO==1 || $VR_TO==4)) ||
+                ($VR_FROM==1 && ($VR_TO==2 || $VR_TO==4)) ||
+                ($VR_FROM==2 && ($VR_TO==3 || $VR_TO==4));
+            Fcc_CHECK($VR_Q,"MOVE " + Str($VR_FROM) + " to " + Str($VR_TO),Fcc_CAN_MOVE($VR_FROM,$VR_TO)==$VR_ALLOWED,"");
+            $VR_TO++;
+        ::EWHILE
+        $VR_FROM++;
+    ::EWHILE
+    Fcc_CHECK($VR_Q,"EMAIL plus tag",Fcc_ASSERTTRUE(Fcc_EMAIL_OK("ana.silva+crm@sub.example.com")),"");
+    Fcc_CHECK($VR_Q,"EMAIL apostrophe",Fcc_ASSERTTRUE(Fcc_EMAIL_OK("o'connor@co-op.org")),"");
+    Fcc_CHECK($VR_Q,"EMAIL uppercase",Fcc_ASSERTTRUE(Fcc_EMAIL_OK("ANA@EXAMPLE.COM")),"");
+    Fcc_CHECK($VR_Q,"EMAIL no domain",Fcc_ASSERTFALSE(Fcc_EMAIL_OK("ana@")),"");
+    Fcc_CHECK($VR_Q,"EMAIL no user",Fcc_ASSERTFALSE(Fcc_EMAIL_OK("@example.org")),"");
+    Fcc_CHECK($VR_Q,"EMAIL double at",Fcc_ASSERTFALSE(Fcc_EMAIL_OK("a@@example.org")),"");
+    Fcc_CHECK($VR_Q,"EMAIL space",Fcc_ASSERTFALSE(Fcc_EMAIL_OK("a b@example.org")),"");
+    Fcc_CHECK($VR_Q,"EMAIL leading dot",Fcc_ASSERTFALSE(Fcc_EMAIL_OK(".ana@example.org")),"");
+    Fcc_CHECK($VR_Q,"EMAIL trailing dot",Fcc_ASSERTFALSE(Fcc_EMAIL_OK("ana.@example.org")),"");
+    Fcc_CHECK($VR_Q,"EMAIL double dot",Fcc_ASSERTFALSE(Fcc_EMAIL_OK("a..b@example.org")),"");
+    Fcc_CHECK($VR_Q,"EMAIL empty label",Fcc_ASSERTFALSE(Fcc_EMAIL_OK("a@co..org")),"");
+    Fcc_CHECK($VR_Q,"EMAIL leading hyphen",Fcc_ASSERTFALSE(Fcc_EMAIL_OK("a@-co.org")),"");
+    Fcc_CHECK($VR_Q,"EMAIL trailing hyphen",Fcc_ASSERTFALSE(Fcc_EMAIL_OK("a@co-.org")),"");
+    Fcc_CHECK($VR_Q,"EMAIL numeric suffix",Fcc_ASSERTFALSE(Fcc_EMAIL_OK("a@co.123")),"");
+    Fcc_CHECK($VR_Q,"EMAIL underscore in domain",Fcc_ASSERTFALSE(Fcc_EMAIL_OK("a@co_op.org")),"");
+    Fcc_CHECK($VR_Q,"EMAIL local maximum",Fcc_ASSERTTRUE(Fcc_EMAIL_OK("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.org")),"");
+    Fcc_CHECK($VR_Q,"EMAIL local overflow",Fcc_ASSERTFALSE(Fcc_EMAIL_OK("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.org")),"");
+    Fcc_CHECK($VR_Q,"EMAIL label maximum",Fcc_ASSERTTRUE(Fcc_EMAIL_OK("a@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.org")),"");
+    Fcc_CHECK($VR_Q,"EMAIL label overflow",Fcc_ASSERTFALSE(Fcc_EMAIL_OK("a@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.org")),"");
     Fcc_TESTWITH($VR_Q,"DB00 rollback with prerequisite",Fcc_TEST_DB_AVAILABLE,Fcc_TEST_DB_TRANSACTION,Fcc_TEST_DB_AVAILABLE);
     Fcc_DB_CASES($VR_Q);
     IF Fcc_ENV("AKDCRM_NEGATIVE_CONTROL")=="1" ::

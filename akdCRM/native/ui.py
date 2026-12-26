@@ -5,6 +5,7 @@ import pathlib
 import subprocess
 import os
 import time
+import re
 from datetime import datetime, timezone
 
 os.environ.setdefault("GTK_THEME", "Adwaita")
@@ -45,6 +46,21 @@ button:disabled {background:#e1e7ee;color:#65788b;}
 .feedback.error {background:#fce6e6;color:#982f2f;}
 
 """
+
+def local_timestamp(value):
+    if not value.strip():
+        raise ValueError("Due date: Required.")
+    try:
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}", value):
+            raise ValueError
+        date = datetime.strptime(value, "%Y-%m-%d %H:%M")
+        stamp = int(date.timestamp())
+        if stamp <= 0 or datetime.fromtimestamp(stamp) != date:
+            raise ValueError
+        return stamp
+    except (ValueError, OverflowError, OSError):
+        raise ValueError("Due date: Enter a valid local date and time (YYYY-MM-DD HH:MM).") from None
+
 
 def run_worker(*args):
     result = subprocess.run([str(WORKER), *map(str, args)], cwd=ROOT, capture_output=True,
@@ -276,12 +292,14 @@ class CRM(Gtk.Window):
         d.destroy()
         return result==Gtk.ResponseType.OK
 
-    def dialog(self,title,fields,lookup=False):
+    def dialog(self,title,fields,command):
+        lookup = command == "add-customer"
         d=Gtk.Dialog(title=title,transient_for=self,modal=True)
         d.add_buttons("Cancel",Gtk.ResponseType.CANCEL,"Save",Gtk.ResponseType.OK)
         d.set_default_size(450,-1)
         box=d.get_content_area();box.set_border_width(18);box.set_spacing(8)
         widgets=[]
+        errors={}
         for name,choices in fields:
             box.pack_start(label(name),False,False,0)
             if choices is None:
@@ -291,6 +309,9 @@ class CRM(Gtk.Window):
                 for key,value in choices:w.append(str(key),value)
                 if choices:w.set_active(0)
             widgets.append(w);box.pack_start(w,False,False,0)
+            key = name.split(" (")[0].replace("Value in cents","Value").replace("Due date and time","Due date")
+            errors[key] = (w, label("", "error"))
+            box.pack_start(errors[key][1],False,False,0)
         if lookup:
             box.pack_start(label("Optional company lookup by CNPJ (BrasilAPI)","muted"),False,False,0)
             cnpj=Gtk.Entry();cnpj.set_placeholder_text("14 characters, without punctuation")
@@ -302,20 +323,67 @@ class CRM(Gtk.Window):
                 def complete(name):
                     if d.get_visible():widgets[1].set_text(name);lookup_status.set_text("Review the returned company name.")
                 value=cnpj.get_text()
-                self.async_do(lambda:run_worker("lookup",value),complete,lambda err: lookup_status.set_text(err) if d.get_visible() else None)
+                def lookup_failed(message):
+                    if d.get_visible():
+                        lookup_status.set_text(message.removeprefix("ERROR: CNPJ: "))
+                        cnpj.grab_focus()
+                self.async_do(lambda:run_worker("lookup",value),complete,lookup_failed)
             box.pack_start(button("Lookup company",search),False,False,0)
+        status = label("")
+        status.set_line_wrap(True)
+        box.pack_start(status,False,False,0)
+
+        def ready():
+            d.set_sensitive(True)
+            d.set_deletable(True)
+
+        def failed(message):
+            ready()
+            status.set_text("")
+            key, _, detail = message.removeprefix("ERROR: ").partition(": ")
+            if key in errors:
+                widget, output = errors[key]
+                output.set_text(detail)
+                widget.grab_focus()
+            else:
+                status.set_text(message)
+
+        def process():
+            for _, output in errors.values():
+                output.set_text("")
+            values = [w.get_text() if isinstance(w,Gtk.Entry) else w.get_active_id() or "" for w in widgets]
+            d.set_sensitive(False)
+            d.set_deletable(False)
+            status.set_text("Processing…")
+
+            def work():
+                if command == "add-activity":
+                    values[2] = local_timestamp(values[2])
+                return run_worker(command, *values)
+
+            def done(message):
+                ready()
+                d.destroy()
+                self.refresh(message)
+
+            self.async_do(work, done, failed)
+
+        def response(dialog, result):
+            if not dialog.get_sensitive():
+                return
+            if result == Gtk.ResponseType.OK:
+                process()
+            else:
+                dialog.destroy()
+
+        d.connect("response", response)
         d.show_all()
-        result=d.run()
-        values=[w.get_text() if isinstance(w,Gtk.Entry) else w.get_active_id() for w in widgets]
-        d.destroy()
-        return values if result==Gtk.ResponseType.OK and all(v is not None for v in values) else None
 
     def customer_choices(self):
         return [(c[0],c[1]+" • "+c[2]) for c in self.customers]
 
     def new_customer(self,*_):
-        v=self.dialog("New customer",[("Contact name",None),("Company",None),("Email",None)],True)
-        if v:self.submit("add-customer",*v)
+        self.dialog("New customer",[("Contact name",None),("Company",None),("Email",None)],"add-customer")
 
     def export_customers(self,*_):
         d=Gtk.FileChooserDialog(title="Export customer CSV",parent=self,action=Gtk.FileChooserAction.SAVE)
@@ -327,8 +395,7 @@ class CRM(Gtk.Window):
 
     def new_deal(self,*_):
         if not self.customers:self.status.set_text("Register a customer first.");return
-        v=self.dialog("New opportunity",[("Customer",self.customer_choices()),("Opportunity title",None),("Value in cents (e.g. 129900 = R$ 1,299.00)",None)])
-        if v:self.submit("add-deal",*v)
+        self.dialog("New opportunity",[("Customer",self.customer_choices()),("Opportunity title",None),("Value in cents (e.g. 129900 = R$ 1,299.00)",None)],"add-deal")
 
     def advance(self,*_):
         v=self.selected("Pipeline")
@@ -348,11 +415,7 @@ class CRM(Gtk.Window):
 
     def new_activity(self,*_):
         if not self.customers:self.status.set_text("Register a customer first.");return
-        v=self.dialog("Schedule activity",[("Customer",self.customer_choices()),("Activity",None),("Due date and time (YYYY-MM-DD HH:MM, local time)",None)])
-        if not v:return
-        try: ts=int(datetime.strptime(v[2],"%Y-%m-%d %H:%M").timestamp())
-        except ValueError:self.status.set_text("Invalid date and time.");return
-        self.submit("add-activity",v[0],v[1],ts)
+        self.dialog("Schedule activity",[("Customer",self.customer_choices()),("Activity",None),("Due date and time (YYYY-MM-DD HH:MM, local time)",None)],"add-activity")
 
     def complete(self,*_):
         v=self.selected("Activities")

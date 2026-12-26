@@ -3,3 +3,4 @@ PASS | enabled states and next-stage labels
 PASS | advance callback routes the right command and blocks invalid transitions
 PASS | lost callback requires confirmation and blocks closed stage
 PASS | currency display
+PASS | local dates, leap years and exact error messages

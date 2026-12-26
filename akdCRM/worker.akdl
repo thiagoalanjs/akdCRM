@@ -21,6 +21,54 @@ Bool Fcc_NUMBER(Str $VR_N) ::
     ret Fcc_REGEXMATCH("[0-9]{1,12}",$VR_N) && Fcc_CANINT($VR_N,10);
 ::EFcc
 
+Str Fcc_TEXT_ERROR(Str $VR_VALUE, Int $VR_LIMIT) ::
+    IF Fcc_TRIM($VR_VALUE)=="" :: ret "Required."; ::EIF
+    IF Fcc_STRLEN($VR_VALUE)>$VR_LIMIT :: ret "Maximum " + Str($VR_LIMIT) + " characters."; ::EIF
+    IF !Fcc_TEXT_OK($VR_VALUE,$VR_LIMIT) :: ret "Remove control characters."; ::EIF
+    ret "";
+::EFcc
+
+Str Fcc_CUSTOMER_ERROR(Database $VR_DB, Customer $VR_C) ::
+    Str $VR_MSG=Fcc_TEXT_ERROR($VR_C.$VR_NAME,100);
+    IF $VR_MSG!="" :: ret "Contact name: " + $VR_MSG; ::EIF
+    $VR_MSG=Fcc_TEXT_ERROR($VR_C.$VR_COMPANY,100);
+    IF $VR_MSG!="" :: ret "Company: " + $VR_MSG; ::EIF
+    $VR_MSG=Fcc_TEXT_ERROR($VR_C.$VR_EMAIL,254);
+    IF $VR_MSG!="" :: ret "Email: " + $VR_MSG; ::EIF
+    IF Fcc_REGEXTEST("[[:space:]]",$VR_C.$VR_EMAIL) :: ret "Email: Remove spaces."; ::EIF
+    IF !Fcc_REGEXMATCH("[^@]+@[^@]+",$VR_C.$VR_EMAIL) :: ret "Email: Enter one @ with text on both sides."; ::EIF
+    IF Fcc_REGEXTEST("^[^@]{65}",$VR_C.$VR_EMAIL) :: ret "Email: Maximum 64 characters before @."; ::EIF
+    IF !Fcc_EMAIL_OK($VR_C.$VR_EMAIL) :: ret "Email: Enter a valid address such as name@example.org."; ::EIF
+    Json $VR_P=Fcc_JSONARRAY();
+    Fcc_JSONPUSH($VR_P,Fcc_JSONFROMSTR($VR_C.$VR_EMAIL));
+    DbResult $VR_R=Fcc_DBQUERY($VR_DB,"SELECT id FROM customers WHERE email=?",$VR_P);
+    IF $VR_R==NULL :: ret "Cannot check customer records."; ::EIF
+    IF Fcc_DBROWS($VR_R)>0 :: ret "Email: Already registered."; ::EIF
+    ret "";
+::EFcc
+
+Str Fcc_ITEM_ERROR(Database $VR_DB, Bool $VR_DEAL) ::
+    IF !Fcc_NUMBER(Fcc_ARG(1)) :: ret "Customer: Select a customer."; ::EIF
+    DbResult $VR_R=Fcc_DBQUERY($VR_DB,"SELECT id FROM customers WHERE id=?",Fcc_ONE_INT(Fcc_PARSEINT(Fcc_ARG(1),10)));
+    IF $VR_R==NULL :: ret "Cannot check customer records."; ::EIF
+    IF Fcc_DBROWS($VR_R)!=1 :: ret "Customer: Customer does not exist."; ::EIF
+    Str $VR_MSG=Fcc_TEXT_ERROR(Fcc_ARG(2),120);
+    IF $VR_DEAL ::
+        IF $VR_MSG!="" :: ret "Opportunity title: " + $VR_MSG; ::EIF
+        IF Fcc_ARG(3)=="" :: ret "Value: Required."; ::EIF
+        IF !Fcc_NUMBER(Fcc_ARG(3)) :: ret "Value: Enter whole cents using digits only."; ::EIF
+        Int $VR_AMOUNT=Fcc_PARSEINT(Fcc_ARG(3),10);
+        IF $VR_AMOUNT<1 || $VR_AMOUNT>1000000000 :: ret "Value: Enter 1 to 1000000000 cents."; ::EIF
+    ELSE ::
+        IF $VR_MSG!="" :: ret "Activity: " + $VR_MSG; ::EIF
+        IF Fcc_ARG(3)=="" :: ret "Due date: Required."; ::EIF
+        IF !Fcc_NUMBER(Fcc_ARG(3)) || Fcc_PARSEINT(Fcc_ARG(3),10)<1 || Fcc_PARSEINT(Fcc_ARG(3),10)>253402214399 ::
+            ret "Due date: Enter a valid date and time.";
+        ::EIF
+    ::EIF
+    ret "";
+::EFcc
+
 Int Fcc_PRINT_ROWS(DbResult $VR_R) ::
     IF $VR_R==NULL ::
         ret Fcc_ERROR("Query failed.");
@@ -106,13 +154,19 @@ Int Fcc_RUN(Database $VR_DB, Str $VR_CMD) ::
         $VR_C.$VR_NAME=Fcc_ARG(1);
         $VR_C.$VR_COMPANY=Fcc_ARG(2);
         $VR_C.$VR_EMAIL=Fcc_ARG(3);
+        Str $VR_MSG=Fcc_CUSTOMER_ERROR($VR_DB,$VR_C);
+        IF $VR_MSG!="" :: ret Fcc_ERROR($VR_MSG); ::EIF
         Int $VR_ID=Fcc_ADD_CUSTOMER($VR_DB,$VR_C);
         IF $VR_ID>0 ::
             Psh >> "OK: customer registered." \L; ret 0;
         ::EIF
-        ret Fcc_ERROR("Invalid or duplicate customer.");
+        ret Fcc_ERROR("Could not save customer.");
     ::EIF
-    IF $VR_CMD=="add-deal" && $VR_N==4 && Fcc_NUMBER(Fcc_ARG(1)) && Fcc_NUMBER(Fcc_ARG(3)) ::
+    IF ($VR_CMD=="add-deal" || $VR_CMD=="add-activity") && $VR_N==4 ::
+        Str $VR_ITEM_MSG=Fcc_ITEM_ERROR($VR_DB,$VR_CMD=="add-deal");
+        IF $VR_ITEM_MSG!="" :: ret Fcc_ERROR($VR_ITEM_MSG); ::EIF
+    ::EIF
+    IF $VR_CMD=="add-deal" && $VR_N==4 ::
         Opportunity $VR_DEAL;
         $VR_DEAL.$VR_CUSTOMER=Fcc_PARSEINT(Fcc_ARG(1),10);
         $VR_DEAL.$VR_TITLE=Fcc_ARG(2);
@@ -120,7 +174,7 @@ Int Fcc_RUN(Database $VR_DB, Str $VR_CMD) ::
         IF Fcc_ADD_DEAL($VR_DB,$VR_DEAL)>0 ::
             Psh >> "OK: opportunity created." \L; ret 0;
         ::EIF
-        ret Fcc_ERROR("Invalid customer or opportunity amount.");
+        ret Fcc_ERROR("Could not save opportunity.");
     ::EIF
     IF $VR_CMD=="move" && $VR_N==3 && Fcc_NUMBER(Fcc_ARG(1)) && Fcc_NUMBER(Fcc_ARG(2)) ::
         IF Fcc_MOVE_DEAL($VR_DB,Fcc_PARSEINT(Fcc_ARG(1),10),Fcc_PARSEINT(Fcc_ARG(2),10)) ::
@@ -132,7 +186,7 @@ Int Fcc_RUN(Database $VR_DB, Str $VR_CMD) ::
         IF Fcc_ADD_ACTIVITY($VR_DB,Fcc_PARSEINT(Fcc_ARG(1),10),Fcc_ARG(2),Fcc_PARSEINT(Fcc_ARG(3),10))>0 ::
             Psh >> "OK: activity scheduled." \L; ret 0;
         ::EIF
-        ret Fcc_ERROR("Invalid activity.");
+        ret Fcc_ERROR("Could not save activity.");
     ::EIF
     IF $VR_CMD=="finish" && $VR_N==2 && Fcc_NUMBER(Fcc_ARG(1)) ::
         IF Fcc_FINISH_ACTIVITY($VR_DB,Fcc_PARSEINT(Fcc_ARG(1),10)) ::
@@ -141,11 +195,12 @@ Int Fcc_RUN(Database $VR_DB, Str $VR_CMD) ::
         ret Fcc_ERROR("Activity missing or already completed.");
     ::EIF
     IF $VR_CMD=="lookup" && $VR_N==2 ::
+        IF !Fcc_CNPJ_FORMAT(Fcc_UPPER(Fcc_ARG(1))) :: ret Fcc_ERROR("CNPJ: Enter 12 letters or digits and 2 final digits."); ::EIF
         Str $VR_NAME=Fcc_LOOKUP_COMPANY(Fcc_UPPER(Fcc_ARG(1)));
         IF $VR_NAME!="" ::
             Psh >> $VR_NAME \L; ret 0;
         ::EIF
-        ret Fcc_ERROR("Invalid CNPJ, company unavailable or API failure. Local data unchanged.");
+        ret Fcc_ERROR("CNPJ: Company unavailable or registry request failed.");
     ::EIF
     ret Fcc_ERROR("Unknown command or invalid arguments.");
 ::EFcc

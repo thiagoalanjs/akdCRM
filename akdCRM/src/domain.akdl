@@ -45,7 +45,9 @@ Bool Fcc_TEXT_OK(Str $VR_TEXT, Int $VR_LIMIT) ::
 ::EFcc
 
 Bool Fcc_EMAIL_OK(Str $VR_EMAIL) ::
-    ret Fcc_TEXT_OK($VR_EMAIL, 254) && Fcc_REGEXMATCH("[^ @]+@[^ @]+[.][^ @]+",$VR_EMAIL);
+    // ASCII dot-atom addresses and DNS labels. Quoted local parts are unsupported.
+    ret Fcc_TEXT_OK($VR_EMAIL,254) && Fcc_REGEXTEST("^[^@]{1,64}@",$VR_EMAIL) &&
+        Fcc_REGEXMATCH("[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+([.][A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?[.])+[A-Za-z]{2,63}",$VR_EMAIL);
 ::EFcc
 
 Bool Fcc_CUSTOMER_OK(Customer $VR_C) ::

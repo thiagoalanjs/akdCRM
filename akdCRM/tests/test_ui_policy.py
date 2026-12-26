@@ -42,3 +42,15 @@ b=Bridge(3);ui.CRM.lose(b);assert b.calls[0][0]=="feedback"
 print("PASS | lost callback requires confirmation and blocks closed stage")
 assert ui.show_money(1722000)=="R$ 17.220,00"
 print("PASS | currency display")
+
+for value in ("", "  ", "2025-02-29 12:00", "2024-04-31 12:00", "2024-01-01 24:00",
+              "2024-01-01 12:60", "2024-1-1 1:1", "31/12/2026", "1960-01-01 01:01"):
+    try:
+        ui.local_timestamp(value)
+    except ValueError as exc:
+        assert str(exc) == ("Due date: Enter a valid local date and time (YYYY-MM-DD HH:MM)."
+                            if value.strip() else "Due date: Required.")
+    else:
+        raise AssertionError(value)
+assert ui.local_timestamp("2024-02-29 12:00") > 0
+print("PASS | local dates, leap years and exact error messages")

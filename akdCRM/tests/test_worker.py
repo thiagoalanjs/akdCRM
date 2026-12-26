@@ -1,4 +1,8 @@
 """End-to-end worker integration checks, complementary to native AKQUALY."""
+import csv
+import sqlite3
+
+checks = []
 import os, pathlib, subprocess, tempfile
 root=pathlib.Path(__file__).resolve().parent.parent
 with tempfile.TemporaryDirectory(prefix="akdcrm-test-") as directory:
@@ -6,10 +10,11 @@ with tempfile.TemporaryDirectory(prefix="akdcrm-test-") as directory:
     env=dict(os.environ,AKDCRM_DB=str(db))
     def call(*args, fail=False):
         r=subprocess.run([str(root/"akdcrm-worker"),*map(str,args)],cwd=root,env=env,capture_output=True,text=True,timeout=15)
-        assert (r.returncode!=0)==fail, (args,r.returncode,r.stdout,r.stderr)
+        assert r.returncode == int(fail), (args,r.returncode,r.stdout,r.stderr)
         return r.stdout.strip()
     def check(case,condition):
         assert condition,case
+        checks.append(case)
         print("PASS | "+case)
     call("init");check("fresh dashboard",call("dashboard").split("\t")[:2]==["0","0"])
     call("add-customer","O'Connor","Northwind","alice@example.org")
@@ -40,4 +45,58 @@ with tempfile.TemporaryDirectory(prefix="akdcrm-test-") as directory:
     call("move",2,1,fail=True)
     check("Lost cannot be reopened",any(r.split("\t")[0]=="2" and r.split("\t")[4:]==["4","0"] for r in call("deals").splitlines()))
     check("Won and Lost excluded from open forecast",call("dashboard").split("\t")[1:4]==["0","R$ 0,00","50.0%"])
-print("18/18 worker checks passed")
+
+    def snapshot():
+        with sqlite3.connect(db) as conn:
+            return list(conn.iterdump())
+
+    before = snapshot()
+    for label, args in [
+        ("blank name", ("add-customer", " ", "Co", "a@example.org")),
+        ("oversized company", ("add-customer", "Ana", "x"*101, "a@example.org")),
+        ("invalid email", ("add-customer", "Ana", "Co", "a@local")),
+        ("unknown deal customer", ("add-deal", 999, "Quote", 1)),
+        ("zero amount", ("add-deal", 1, "Quote", 0)),
+        ("amount above limit", ("add-deal", 1, "Quote", 1000000001)),
+        ("decimal cents", ("add-deal", 1, "Quote", "1.5")),
+        ("oversized title", ("add-deal", 1, "x"*121, 1)),
+        ("unknown deal", ("move", 999, 1)),
+        ("missing activity", ("finish", 999)),
+        ("unknown activity customer", ("add-activity", 999, "Call", 1)),
+        ("zero due date", ("add-activity", 1, "Call", 0)),
+        ("blank activity", ("add-activity", 1, " ", 1)),
+    ]:
+        call(*args, fail=True)
+        check(label + " rejected without writes", snapshot() == before)
+
+    call("add-deal", 1, "x"*120, 1000000000)
+    call("move", 3, 1)
+    before = snapshot()
+    for stage in (0, 1, 3, 5):
+        call("move", 3, stage, fail=True)
+        check(f"stage 1 to {stage} rejected without writes", snapshot() == before)
+    call("move", 3, 4)
+    check("loss from qualified", call("dashboard").split("\t")[1:4] == ["0", "R$ 0,00", "33.3%"])
+    call("add-deal", 1, "Small", 1)
+    call("move", 4, 1)
+    call("move", 4, 2)
+    call("move", 4, 4)
+    check("loss from proposal", call("dashboard").split("\t")[3] == "25.0%")
+    call("add-activity", 1, "Future", 4102444800)
+    check("future and completed activities excluded", call("dashboard").split("\t")[4] == "0")
+    call("add-customer", 'João, "J"', "+Empresa", "joao@example.org")
+    call("export", dest)
+    with dest.open(encoding="utf-8", newline="") as stream:
+        records = list(csv.reader(stream))
+    check("CSV quoting and formula protection", len(records) == 3 and
+          records[-1][1:] == ['João, "J"', "'+Empresa", "joao@example.org"])
+
+    # Force the second write of a transaction to fail after updating the deal.
+    call("add-deal", 1, "Atomic", 500)
+    with sqlite3.connect(db) as conn:
+        conn.execute("""CREATE TRIGGER reject_audit BEFORE INSERT ON audit
+                        BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END""")
+    before = snapshot()
+    call("move", 5, 1, fail=True)
+    check("audit failure rolls back stage change", snapshot() == before)
+print(f"{len(checks)}/{len(checks)} worker checks passed")
